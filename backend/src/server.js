@@ -431,6 +431,10 @@ async function runMigrations() {
   await run('change_orders.approved_dg', 'ALTER TABLE change_orders ADD COLUMN approved_dg_by INT NULL, ADD COLUMN approved_dg_at DATETIME NULL');
   await run('change_orders.rejected', 'ALTER TABLE change_orders ADD COLUMN rejected_by INT NULL, ADD COLUMN rejected_at DATETIME NULL, ADD COLUMN rejection_reason TEXT NULL');
   await run('change_orders.budget_version_id', 'ALTER TABLE change_orders ADD COLUMN budget_version_id INT NULL');
+  // Ajuste presupuestal: cambio separado del contractual; solo él lleva ítems del presupuesto y puede vincularse a un cambio contractual
+  await run('change_orders.change_type ajuste_presupuestal',
+    "ALTER TABLE change_orders MODIFY COLUMN change_type ENUM('adicion_presupuestal','adicion_plazo','modificacion_alcance','otro_si','suspension','reinicio','ajuste_presupuestal') NOT NULL");
+  await run('change_orders.related_change_id', 'ALTER TABLE change_orders ADD COLUMN related_change_id INT NULL AFTER budget_version_id');
 
   // ── Honorarios: contratistas sin ARL (valor neto) ─────────────────
   await run('budget_contractors.arl_nivel NA',

@@ -2,11 +2,20 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { changesAPI, budgetAPI, documentsAPI } from '../../services/api';
 import {
   Plus, Edit2, Trash2, X, Save, Loader2, ArrowUpRight, ArrowDownRight, Clock, AlertTriangle,
-  CheckCircle2, Zap, ChevronDown, ChevronUp, ThumbsUp, ThumbsDown, PlayCircle, Calculator, Layers, Lock, Unlock, Hourglass,
+  CheckCircle2, Zap, ChevronDown, ChevronUp, ThumbsUp, ThumbsDown, PlayCircle, Calculator, Layers, Lock, Unlock, Hourglass, FileText, Link2,
 } from 'lucide-react';
 
 // ─── Catálogos ───────────────────────────────────────────────────────────────
+// Dos clases de cambio, cada una con su propio formulario: contractual (valor, plazo, alcance del contrato) y
+// ajuste presupuestal (ítems del presupuesto; genera versión; puede vincularse a un cambio contractual).
+const BUDGET_TYPE = 'ajuste_presupuestal';
 const CT = { adicion_presupuestal:'Adición presupuestal', adicion_plazo:'Adición de plazo', modificacion_alcance:'Modificación alcance', otro_si:'Otrosí', suspension:'Suspensión', reinicio:'Reinicio' };
+const CT_ALL = { ...CT, [BUDGET_TYPE]:'Ajuste presupuestal' };
+const kindOf = c => c?.change_type === BUDGET_TYPE ? 'presupuestal' : 'contractual';
+const KIND = {
+  contractual:  { l:'Cambio contractual',  short:'Contractual',  I: FileText, bg:'bg-purple-100', t:'text-purple-700' },
+  presupuestal: { l:'Ajuste presupuestal', short:'Presupuestal', I: Layers,   bg:'bg-brand-50',   t:'text-brand-700' },
+};
 const CS = {
   solicitado:   { l:'Solicitado',                         bg:'bg-blue-100',    t:'text-blue-700' },
   en_revision:  { l:'Aprobado por Gerente de Programa',   bg:'bg-amber-100',   t:'text-amber-700' },
@@ -349,15 +358,19 @@ function ReasonModal({ title, label, required, confirmLabel, confirmClass, hint,
 }
 
 // ─── Modal de cambio (crear / editar) ────────────────────────────────────────
-function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
+// kind: 'contractual' | 'presupuestal'. Cada clase muestra solo sus secciones.
+function ChangeModal({ item, kind, projectId, hasBaseline, contractualChanges = [], onClose, onSaved }) {
   const isEdit = Boolean(item?.id);
+  const isBudget = kind === 'presupuestal';
+  const K = KIND[kind] || KIND.contractual;
   const [form, setForm] = useState({
-    title: item?.title || '', change_type: item?.change_type || 'otro_si',
+    title: item?.title || '', change_type: isBudget ? BUDGET_TYPE : (item?.change_type || 'otro_si'),
     justification: item?.justification || '',
     requested_date: item?.requested_date?.split('T')[0] || new Date().toISOString().split('T')[0],
     impact_cost: item?.impact_cost ?? 0, impact_days: item?.impact_days ?? 0,
     new_contract_value: item?.new_contract_value ?? '', new_end_date: item?.new_end_date?.split('T')[0] || '',
     document_id: item?.document_id || '', notes: item?.notes || '',
+    related_change_id: item?.related_change_id || '',
   });
   const [rows, setRows] = useState(() => (item?.items || []).map(it => ({
     key: ++rowSeq, fuente: it.fuente, action: it.action, item_id: it.item_id || '',
@@ -378,8 +391,9 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
     documentsAPI.list(projectId).then(r => setDocuments(unwrap(r))).catch(() => {});
   }, [projectId]);
 
-  // Ítems actuales del presupuesto por fuente (todas las fuentes, en paralelo)
+  // Ítems actuales del presupuesto por fuente (todas las fuentes, en paralelo); solo para el ajuste presupuestal
   useEffect(() => {
+    if (!isBudget) return undefined;
     let alive = true;
     setLoadingLists(true);
     const keys = Object.keys(FUENTES);
@@ -390,7 +404,7 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
       setLists(next);
     }).finally(() => { if (alive) setLoadingLists(false); });
     return () => { alive = false; };
-  }, [projectId]);
+  }, [projectId, isBudget]);
 
   // Al cargar las listas, completa los valores de las filas "modificar" precargadas con los valores actuales del ítem
   useEffect(() => {
@@ -416,25 +430,33 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
 
   // Vista previa con debounce mientras el usuario arma el cambio
   useEffect(() => {
-    if (loadingLists) return;
+    if (!isBudget || loadingLists) return undefined;
     const t = setTimeout(() => runPreview(payloadJson), 700);
     return () => clearTimeout(t);
-  }, [payloadJson, loadingLists, runPreview]);
+  }, [payloadJson, loadingLists, runPreview, isBudget]);
 
-  const isContractual = Boolean((parseFloat(form.impact_cost) || 0) !== 0 || (parseInt(form.impact_days) || 0) !== 0 || form.new_contract_value !== '' || form.new_end_date !== '');
+  const isContractual = !isBudget && Boolean((parseFloat(form.impact_cost) || 0) !== 0 || (parseInt(form.impact_days) || 0) !== 0 || form.new_contract_value !== '' || form.new_end_date !== '');
 
   const handle = async e => {
     e.preventDefault();
     setErr(null);
-    if (payload.invalid > 0) { setErr(`Hay ${payload.invalid} ítem(s) incompletos: seleccione el ítem o diligencie al menos un campo.`); return; }
-    if (payload.items.length > 0 && !hasBaseline) { setErr('El proyecto no tiene línea base aprobada. Los cambios con ítems del presupuesto requieren línea base (Planeación → Presupuesto).'); return; }
-    const body = {
+    if (isBudget) {
+      if (payload.invalid > 0) { setErr(`Hay ${payload.invalid} ítem(s) incompletos: seleccione el ítem o diligencie al menos un campo.`); return; }
+      if (payload.items.length === 0) { setErr('Agregue al menos un ítem del presupuesto.'); return; }
+      if (!hasBaseline) { setErr('El proyecto no tiene línea base aprobada. Los ajustes presupuestales requieren línea base (Planeación → Presupuesto).'); return; }
+    }
+    const body = isBudget ? {
+      title: form.title, change_type: BUDGET_TYPE, justification: form.justification, requested_date: form.requested_date,
+      impact_cost: 0, impact_days: 0, new_contract_value: null, new_end_date: null,
+      document_id: form.document_id || null, notes: form.notes,
+      related_change_id: form.related_change_id ? parseInt(form.related_change_id) : null,
+      items: payload.items,
+    } : {
       title: form.title, change_type: form.change_type, justification: form.justification, requested_date: form.requested_date,
       impact_cost: parseFloat(form.impact_cost) || 0, impact_days: parseInt(form.impact_days) || 0,
       new_contract_value: form.new_contract_value === '' ? null : parseFloat(form.new_contract_value),
       new_end_date: form.new_end_date || null,
       document_id: form.document_id || null, notes: form.notes,
-      items: payload.items,
     };
     setSaving(true);
     try {
@@ -449,8 +471,9 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto m-4 animate-slide-up" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-surface-100 sticky top-0 bg-white z-10">
           <div className="flex items-center gap-2">
-            <h3 className="font-display font-bold text-brand-900">{isEdit ? `Editar Cambio #${item.change_number}` : 'Nuevo Cambio'}</h3>
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isContractual ? SCOPE.contractual.bg + ' ' + SCOPE.contractual.t : SCOPE.interno.bg + ' ' + SCOPE.interno.t}`}>{isContractual ? 'Contractual' : 'Interno'}</span>
+            <K.I className={`w-4 h-4 ${K.t}`} />
+            <h3 className="font-display font-bold text-brand-900">{isEdit ? `Editar ${K.l} #${item.change_number}` : `Nuevo ${K.l}`}</h3>
+            {!isBudget && <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isContractual ? SCOPE.contractual.bg + ' ' + SCOPE.contractual.t : SCOPE.interno.bg + ' ' + SCOPE.interno.t}`}>{isContractual ? 'Contractual' : 'Interno'}</span>}
           </div>
           <button type="button" onClick={onClose}><X className="w-4 h-4 text-surface-400" /></button>
         </div>
@@ -470,14 +493,26 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
 
           <div><label className="block text-xs font-medium text-brand-800 mb-1">Título *</label><input value={form.title} onChange={set('title')} required className="input-field text-sm" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="block text-xs font-medium text-brand-800 mb-1">Tipo</label><select value={form.change_type} onChange={set('change_type')} className="input-field text-sm">{Object.entries(CT).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            {isBudget ? (
+              <div>
+                <label className="block text-xs font-medium text-brand-800 mb-1 flex items-center gap-1"><Link2 className="w-3 h-3" /> Cambio contractual vinculado</label>
+                <select value={form.related_change_id} onChange={set('related_change_id')} className="input-field text-sm">
+                  <option value="">Ninguno (ajuste interno)</option>
+                  {contractualChanges.map(c => <option key={c.id} value={c.id}>#{c.change_number} · {c.title}</option>)}
+                </select>
+                <p className="text-[10px] text-surface-400 mt-0.5">Opcional: si este ajuste desarrolla en el presupuesto un otrosí o adición ya registrado.</p>
+              </div>
+            ) : (
+              <div><label className="block text-xs font-medium text-brand-800 mb-1">Tipo</label><select value={form.change_type} onChange={set('change_type')} className="input-field text-sm">{Object.entries(CT).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            )}
             <div><label className="block text-xs font-medium text-brand-800 mb-1">Fecha solicitud</label><input type="date" value={form.requested_date} onChange={set('requested_date')} className="input-field text-sm" /></div>
           </div>
           <div><label className="block text-xs font-medium text-brand-800 mb-1">Justificación *</label><textarea value={form.justification} onChange={set('justification')} required className="input-field text-sm min-h-[60px] resize-y" /></div>
 
+          {!isBudget && (
           <fieldset className="border border-surface-200 rounded-lg p-3">
-            <legend className="text-xs font-semibold text-brand-800 px-1">Impacto contractual (opcional)</legend>
-            <p className="text-[10px] text-surface-400 mb-2">Si diligencia alguno de estos campos el cambio será de alcance Contractual; de lo contrario será Interno (solo afecta el presupuesto).</p>
+            <legend className="text-xs font-semibold text-brand-800 px-1">Impacto contractual</legend>
+            <p className="text-[10px] text-surface-400 mb-2">Si diligencia alguno de estos campos el cambio será de alcance Contractual y al implementarse actualizará valor y/o fecha fin del proyecto. Los ajustes a las partidas del presupuesto se registran aparte, con "Ajuste presupuestal".</p>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-medium text-brand-800 mb-1">Impacto en costo ($)</label><input type="number" step="1000" value={form.impact_cost} onChange={set('impact_cost')} className="input-field text-sm" /></div>
               <div><label className="block text-xs font-medium text-brand-800 mb-1">Impacto en plazo (días)</label><input type="number" step="1" value={form.impact_days} onChange={set('impact_days')} className="input-field text-sm" /></div>
@@ -485,13 +520,16 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
               <div><label className="block text-xs font-medium text-brand-800 mb-1">Nueva fecha de fin</label><input type="date" value={form.new_end_date} onChange={set('new_end_date')} className="input-field text-sm" /></div>
             </div>
           </fieldset>
+          )}
 
+          {isBudget && (
           <fieldset className="border border-surface-200 rounded-lg p-3">
             <legend className="text-xs font-semibold text-brand-800 px-1 flex items-center gap-1"><Layers className="w-3 h-3" /> Ítems del presupuesto ({rows.length})</legend>
+            <p className="text-[10px] text-surface-400 mb-2">Agregue, modifique o retire partidas de cualquier fuente. Solo lo aquí indicado pasa a aprobación; al implementarse se aplica al presupuesto y genera la versión siguiente.</p>
             {!hasBaseline && (
               <div className="flex items-start gap-2 px-3 py-2 mb-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                 <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-                <span>Sin línea base aprobada: los cambios con ítems requieren línea base (Planeación → Presupuesto).</span>
+                <span>Sin línea base aprobada: los ajustes presupuestales requieren línea base (Planeación → Presupuesto).</span>
               </div>
             )}
             <div className="space-y-2">
@@ -519,6 +557,7 @@ function ChangeModal({ item, projectId, hasBaseline, onClose, onSaved }) {
               </div>
             )}
           </fieldset>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -551,7 +590,8 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(null); // { kind:'contractual'|'presupuestal', item|null }
+  const [filter, setFilter] = useState('todos'); // todos | contractual | presupuestal
   const [reason, setReason] = useState(null); // { mode:'approve'|'reject', change }
   const [toast, setToast] = useState(null);
   const [error, setError] = useState(null);
@@ -638,9 +678,10 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
   };
 
   const handleSaved = () => {
-    const wasEdit = Boolean(modal?.id);
+    const wasEdit = Boolean(modal?.item?.id);
+    const label = KIND[modal?.kind]?.l || 'Cambio';
     setModal(null);
-    showToast(wasEdit ? 'Cambio actualizado' : 'Cambio registrado');
+    showToast(wasEdit ? `${label} actualizado` : `${label} registrado`);
     load();
     if (onProjectChanged) onProjectChanged();
   };
@@ -651,6 +692,9 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
   const bState = BUDGET_STATE[summary?.budget?.state] || null;
   const BIcon = bState?.I || Unlock;
   const totalDelta = parseFloat(summary?.total_budget_delta) || 0;
+  const contractualChanges = items.filter(c => kindOf(c) === 'contractual');
+  const visible = filter === 'todos' ? items : items.filter(c => kindOf(c) === filter);
+  const counts = { todos: items.length, contractual: contractualChanges.length, presupuestal: items.length - contractualChanges.length };
 
   return (
     <div className="space-y-4">
@@ -677,7 +721,7 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
       {/* Resumen */}
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3 bg-surface-50 rounded-lg"><p className="text-xs text-surface-400">Total cambios</p><p className="text-sm font-bold text-brand-700">{summary.total || 0}</p><p className="text-[10px] text-surface-400">{summary.pending || 0} pendientes · {summary.rejected || 0} rechazados</p></div>
+          <div className="p-3 bg-surface-50 rounded-lg"><p className="text-xs text-surface-400">Total cambios</p><p className="text-sm font-bold text-brand-700">{summary.total || 0}</p><p className="text-[10px] text-surface-400">{summary.contractual_changes || 0} contractuales · {summary.budget_adjustments || 0} presupuestales</p><p className="text-[10px] text-surface-400">{summary.pending || 0} pendientes · {summary.rejected || 0} rechazados</p></div>
           <div className="p-3 bg-surface-50 rounded-lg"><p className="text-xs text-surface-400">Aprobados</p><p className="text-sm font-bold text-emerald-600">{summary.approved || 0}</p></div>
           <div className="p-3 bg-surface-50 rounded-lg"><p className="text-xs text-surface-400">Impacto en costo</p><p className={`text-sm font-bold ${parseFloat(summary.total_cost_impact) > 0 ? 'text-amber-600' : 'text-surface-400'}`}>{fmtM(summary.total_cost_impact)}</p></div>
           <div className="p-3 bg-surface-50 rounded-lg"><p className="text-xs text-surface-400">Impacto en plazo</p><p className={`text-sm font-bold ${parseInt(summary.total_days_impact) > 0 ? 'text-amber-600' : 'text-surface-400'}`}>{summary.total_days_impact || 0} días</p></div>
@@ -693,7 +737,7 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
       {summary && !hasBaseline && (
         <div className="flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg">
           <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
-          <p className="text-xs text-amber-800">Sin línea base aprobada: los cambios con ítems requieren línea base (Planeación → Presupuesto).</p>
+          <p className="text-xs text-amber-800">Sin línea base aprobada: los ajustes presupuestales requieren línea base (Planeación → Presupuesto). Los cambios contractuales sí pueden registrarse.</p>
         </div>
       )}
 
@@ -710,14 +754,32 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
         </div>
       )}
 
-      <div className="flex justify-between items-center">
-        <span className="text-xs text-surface-400">{items.length} cambio{items.length !== 1 ? 's' : ''}</span>
-        {canCreate && <button onClick={() => setModal({})} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-4 h-4" /> Nuevo Cambio</button>}
+      <div className="flex justify-between items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-1 bg-surface-50 rounded-lg p-0.5">
+          {[['todos', 'Todos'], ['contractual', 'Contractuales'], ['presupuestal', 'Presupuestales']].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setFilter(k)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${filter === k ? 'bg-white shadow-sm text-brand-800' : 'text-surface-500 hover:text-brand-700'}`}>
+              {l} <span className="text-surface-400">({counts[k]})</span>
+            </button>
+          ))}
+        </div>
+        {canCreate && (
+          <div className="flex gap-2">
+            <button onClick={() => setModal({ kind:'contractual', item:null })} className="btn-primary text-sm flex items-center gap-1.5" title="Otrosí, adición, suspensión, reinicio o modificación de alcance">
+              <FileText className="w-4 h-4" /> Cambio contractual
+            </button>
+            <button onClick={() => setModal({ kind:'presupuestal', item:null })} className="btn-ghost text-sm flex items-center gap-1.5" title="Agregar, modificar o retirar partidas del presupuesto">
+              <Layers className="w-4 h-4" /> Ajuste presupuestal
+            </button>
+          </div>
+        )}
       </div>
 
-      {items.length === 0 ? <p className="text-center py-8 text-surface-400 text-sm">Sin cambios registrados</p> :
-        <div className="space-y-2">{items.map(c => {
+      {visible.length === 0 ? <p className="text-center py-8 text-surface-400 text-sm">{items.length === 0 ? 'Sin cambios registrados' : 'Sin cambios de esta clase'}</p> :
+        <div className="space-y-2">{visible.map(c => {
           const s = CS[c.status] || CS.solicitado;
+          const kind = kindOf(c);
+          const K = KIND[kind];
           const sc = SCOPE[c.scope] || SCOPE.interno;
           const cost = parseFloat(c.impact_cost) || 0;
           const days = parseInt(c.impact_days) || 0;
@@ -732,9 +794,13 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-mono text-xs text-brand-500 font-semibold">#{c.change_number}</span>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium flex items-center gap-1 ${K.bg} ${K.t}`}><K.I className="w-3 h-3" /> {K.l}</span>
                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${s.bg} ${s.t}`}>{s.l}</span>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${sc.bg} ${sc.t}`}>{sc.l}</span>
-                    <span className="text-[10px] text-surface-400">{CT[c.change_type] || c.change_type}</span>
+                    {kind === 'contractual' && <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${sc.bg} ${sc.t}`}>{sc.l}</span>}
+                    {kind === 'contractual' && <span className="text-[10px] text-surface-400">{CT_ALL[c.change_type] || c.change_type}</span>}
+                    {kind === 'presupuestal' && c.related_change_number && (
+                      <span className="text-[10px] text-surface-500 flex items-center gap-0.5" title={c.related_change_title || ''}><Link2 className="w-3 h-3" /> Vinculado al cambio #{c.related_change_number}</span>
+                    )}
                     {c.status === 'implementado' && <CheckCircle2 className="w-3 h-3 text-green-500" />}
                     {c.status === 'implementado' && c.version_number && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-brand-50 text-brand-700">Versión V{c.version_number}</span>}
                   </div>
@@ -787,7 +853,7 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
                     </button>
                   )}
                   {canEditChange(c) && (
-                    <button type="button" disabled={busy} onClick={() => setModal(c)} className="w-7 h-7 rounded hover:bg-surface-100 flex items-center justify-center" title="Editar"><Edit2 className="w-3.5 h-3.5 text-surface-500" /></button>
+                    <button type="button" disabled={busy} onClick={() => setModal({ kind, item:c })} className="w-7 h-7 rounded hover:bg-surface-100 flex items-center justify-center" title="Editar"><Edit2 className="w-3.5 h-3.5 text-surface-500" /></button>
                   )}
                   {canDeleteChange(c) && (
                     <button type="button" disabled={busy} onClick={() => del(c)} className="w-7 h-7 rounded hover:bg-red-50 flex items-center justify-center" title="Eliminar">
@@ -807,7 +873,11 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
           );
         })}</div>}
 
-      {modal && <ChangeModal item={modal.id ? modal : null} projectId={projectId} hasBaseline={hasBaseline} onClose={() => setModal(null)} onSaved={handleSaved} />}
+      {modal && (
+        <ChangeModal key={`${modal.kind}-${modal.item?.id || 'new'}`} item={modal.item} kind={modal.kind} projectId={projectId} hasBaseline={hasBaseline}
+          contractualChanges={contractualChanges.filter(c => c.status !== 'rechazado')}
+          onClose={() => setModal(null)} onSaved={handleSaved} />
+      )}
 
       {reason?.mode === 'approve' && (
         <ReasonModal

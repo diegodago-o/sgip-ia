@@ -17,7 +17,7 @@ const lockedError = e => (e?.response?.status === 409 && e?.response?.data?.code
 function LockedNote() {
   return (
     <div className="flex items-center gap-2 px-3 py-2 mb-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
-      <Lock className="w-3.5 h-3.5 flex-shrink-0"/> Presupuesto con línea base: modifíquelo desde Control de cambios (Ejecución → Cambios).
+      <Lock className="w-3.5 h-3.5 flex-shrink-0"/> Presupuesto con línea base: modifíquelo con un Ajuste presupuestal (Ejecución → Cambios).
     </div>
   );
 }
@@ -1005,7 +1005,7 @@ function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions }) {
   };
 
   const adopt = async () => {
-    if (!window.confirm('Se registrará el presupuesto actual como línea base APROBADA de forma retroactiva (sin pasar por la aprobación en dos pasos). A partir de ese momento el presupuesto queda bloqueado y los ajustes se hacen por Control de cambios.\n\n¿Desea continuar?')) return;
+    if (!window.confirm('Se registrará el presupuesto actual como línea base APROBADA de forma retroactiva (sin pasar por la aprobación en dos pasos). A partir de ese momento el presupuesto queda bloqueado y los ajustes se hacen con Ajustes presupuestales en Control de cambios.\n\n¿Desea continuar?')) return;
     try { await run(() => budgetAPI.versionAdopt(projectId, ''), 'Presupuesto adoptado como línea base'); }
     catch (e) { onChanged(e?.response?.data?.error || 'No se pudo adoptar la línea base', 'error'); }
   };
@@ -1080,7 +1080,7 @@ function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions }) {
               {' '}Versión vigente: V{current_version?.version_number ?? baseline_version?.version_number ?? '?'}.
             </p>
             <p className="text-xs text-blue-700">
-              Los ajustes se hacen mediante Control de cambios (Ejecución → Cambios).
+              Los ajustes se hacen con un Ajuste presupuestal en Control de cambios (Ejecución → Cambios).
               {open_change && <> Control de cambios #{open_change.change_number} en curso ({open_change.status}).</>}
             </p>
           </div>

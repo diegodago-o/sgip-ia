@@ -136,14 +136,29 @@ async function saveItems(db, changeId, preview) {
   }
 }
 
-const scopeOf = b => (parseFloat(b.impact_cost || 0) !== 0 || parseInt(b.impact_days || 0) !== 0 || b.new_contract_value || b.new_end_date) ? 'contractual' : 'interno';
+// Dos clases de cambio: el "ajuste presupuestal" (ítems del presupuesto, alcance interno, opcionalmente vinculado a un
+// cambio contractual) y el cambio contractual (valor/plazo/alcance del contrato, sin ítems).
+const BUDGET_TYPE = 'ajuste_presupuestal';
+const isBudgetAdj = b => b.change_type === BUDGET_TYPE;
+const scopeOf = b => isBudgetAdj(b) ? 'interno'
+  : (parseFloat(b.impact_cost || 0) !== 0 || parseInt(b.impact_days || 0) !== 0 || b.new_contract_value || b.new_end_date) ? 'contractual' : 'interno';
 
 const SELECT_CHANGES = `SELECT co.*, u.full_name as approved_by_name, u2.full_name as created_by_name,
-    upm.full_name as approved_pm_name, udg.full_name as approved_dg_name, urj.full_name as rejected_by_name, bv.version_number
+    upm.full_name as approved_pm_name, udg.full_name as approved_dg_name, urj.full_name as rejected_by_name, bv.version_number,
+    rc.change_number as related_change_number, rc.title as related_change_title
   FROM change_orders co
   LEFT JOIN users u ON co.approved_by = u.id LEFT JOIN users u2 ON co.created_by = u2.id
   LEFT JOIN users upm ON co.approved_pm_by = upm.id LEFT JOIN users udg ON co.approved_dg_by = udg.id LEFT JOIN users urj ON co.rejected_by = urj.id
-  LEFT JOIN budget_versions bv ON bv.id = co.budget_version_id`;
+  LEFT JOIN budget_versions bv ON bv.id = co.budget_version_id
+  LEFT JOIN change_orders rc ON rc.id = co.related_change_id`;
+
+// El vínculo debe apuntar a un cambio contractual del mismo proyecto (no a otro ajuste presupuestal)
+async function checkRelated(pid, relatedId, selfId) {
+  if (!relatedId) return null;
+  const [r] = await pool.execute('SELECT id, change_type FROM change_orders WHERE id=? AND project_id=?', [relatedId, pid]);
+  if (!r.length || r[0].change_type === BUDGET_TYPE || r[0].id === selfId) throw Object.assign(new Error('El cambio contractual vinculado no es válido'), { status: 400 });
+  return r[0].id;
+}
 
 async function getChange(id, pid) {
   const [rows] = await pool.execute(`${SELECT_CHANGES} WHERE co.id=? AND co.project_id=?`, [id, pid]);
@@ -167,7 +182,7 @@ router.get('/:projectId/changes/summary', [param('projectId').isInt()], async (r
   if (!validate(req, res)) return;
   try {
     const [rows] = await pool.execute(
-      "SELECT COUNT(*) as total, SUM(status='aprobado' OR status='implementado') as approved, SUM(status='solicitado' OR status='en_revision') as pending, SUM(status='rechazado') as rejected, COALESCE(SUM(CASE WHEN status IN ('aprobado','implementado') THEN impact_cost END),0) as total_cost_impact, COALESCE(SUM(CASE WHEN status IN ('aprobado','implementado') THEN impact_days END),0) as total_days_impact, COALESCE(SUM(CASE WHEN status='implementado' THEN budget_delta END),0) as total_budget_delta FROM change_orders WHERE project_id=?",
+      "SELECT COUNT(*) as total, SUM(status='aprobado' OR status='implementado') as approved, SUM(status='solicitado' OR status='en_revision') as pending, SUM(status='rechazado') as rejected, SUM(change_type='ajuste_presupuestal') as budget_adjustments, SUM(change_type<>'ajuste_presupuestal') as contractual_changes, COALESCE(SUM(CASE WHEN status IN ('aprobado','implementado') THEN impact_cost END),0) as total_cost_impact, COALESCE(SUM(CASE WHEN status IN ('aprobado','implementado') THEN impact_days END),0) as total_days_impact, COALESCE(SUM(CASE WHEN status='implementado' THEN budget_delta END),0) as total_budget_delta FROM change_orders WHERE project_id=?",
       [req.params.projectId]);
     const [proj] = await pool.execute('SELECT contract_value FROM projects WHERE id=?', [req.params.projectId]);
     const d = rows[0];
@@ -204,7 +219,15 @@ router.post('/:projectId/changes', roleMiddleware('admin','gerente_proyecto'),
     if (!validate(req, res)) return;
     try {
       const b = req.body; const pid = parseInt(req.params.projectId);
+      const budgetAdj = isBudgetAdj(b);
       const items = Array.isArray(b.items) ? b.items : [];
+      if (items.length && !budgetAdj) return res.status(400).json({ error: 'Los ítems del presupuesto se registran en un Ajuste presupuestal, no en un cambio contractual' });
+      if (budgetAdj) {
+        if (!items.length) return res.status(400).json({ error: 'Un ajuste presupuestal debe incluir al menos un ítem del presupuesto' });
+        // Un ajuste presupuestal no toca el contrato
+        b.impact_cost = 0; b.impact_days = 0; b.new_contract_value = null; b.new_end_date = null;
+      }
+      const relatedId = budgetAdj ? await checkRelated(pid, b.related_change_id) : null;
       if (items.length) {
         const st = await V.budgetState(pid);
         if (!st.current_version) return res.status(409).json({ error: 'Para cambiar ítems del presupuesto el proyecto debe tener línea base aprobada; mientras tanto edite el presupuesto directamente.', code: 'NO_BASELINE' });
@@ -240,11 +263,11 @@ router.post('/:projectId/changes', roleMiddleware('admin','gerente_proyecto'),
       try {
         await conn.beginTransaction();
         const [r] = await conn.execute(
-          'INSERT INTO change_orders (project_id,change_number,change_type,title,justification,requested_date,impact_cost,impact_days,new_contract_value,new_end_date,status,document_id,notes,created_by,scope,budget_delta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          'INSERT INTO change_orders (project_id,change_number,change_type,title,justification,requested_date,impact_cost,impact_days,new_contract_value,new_end_date,status,document_id,notes,created_by,scope,budget_delta,related_change_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           [pid, mx[0].n, b.change_type||'otro_si', b.title, b.justification,
             b.requested_date||new Date().toISOString().split('T')[0],
             b.impact_cost||0, b.impact_days||0, newVal, newEnd,
-            'solicitado', b.document_id||null, b.notes||null, req.user.id, scopeOf(b), budgetDelta]);
+            'solicitado', b.document_id||null, b.notes||null, req.user.id, scopeOf(b), budgetDelta, relatedId]);
         await saveItems(conn, r.insertId, preview);
         await conn.commit();
         res.status(201).json({ data: await getChange(r.insertId, pid), message: 'Cambio #' + mx[0].n + ' registrado' });
@@ -269,7 +292,21 @@ router.put('/:projectId/changes/:id', roleMiddleware('admin','gerente_proyecto')
         return res.status(409).json({ error: 'Un cambio aprobado o implementado no se edita; cree un cambio nuevo' });
       }
 
-      const allowed = ['change_type','title','justification','requested_date','impact_cost','impact_days','new_contract_value','new_end_date','status','document_id','notes'];
+      // La clase del cambio no se convierte: un ajuste presupuestal sigue siéndolo y un contractual no pasa a tener ítems
+      const wasBudgetAdj = isBudgetAdj(ex[0]);
+      if (req.body.change_type !== undefined && isBudgetAdj(req.body) !== wasBudgetAdj) {
+        return res.status(400).json({ error: 'No se puede convertir un ajuste presupuestal en cambio contractual ni al contrario; cree un cambio nuevo' });
+      }
+      if (Array.isArray(req.body.items)) {
+        if (!wasBudgetAdj && req.body.items.length) return res.status(400).json({ error: 'Los ítems del presupuesto se registran en un Ajuste presupuestal, no en un cambio contractual' });
+        if (wasBudgetAdj && !req.body.items.length) return res.status(400).json({ error: 'Un ajuste presupuestal debe incluir al menos un ítem del presupuesto' });
+      }
+      if (wasBudgetAdj) { req.body.impact_cost = 0; req.body.impact_days = 0; req.body.new_contract_value = null; req.body.new_end_date = null; }
+      if (req.body.related_change_id !== undefined) {
+        req.body.related_change_id = wasBudgetAdj ? await checkRelated(pid, req.body.related_change_id || null, ex[0].id) : null;
+      }
+
+      const allowed = ['change_type','title','justification','requested_date','impact_cost','impact_days','new_contract_value','new_end_date','status','document_id','notes','related_change_id'];
       const updates = []; const values = [];
       allowed.forEach(f => { if (req.body[f] !== undefined) { updates.push(f + '=?'); values.push(req.body[f]===''?null:req.body[f]); } });
       // Reabrir un rechazado al editarlo

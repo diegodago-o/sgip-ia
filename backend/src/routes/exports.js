@@ -551,7 +551,14 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // ════════════════════════════════════════════════════════════
     const ws1 = wb.addWorksheet('Resumen', { properties:{ tabColor:{ argb:C.navy.slice(2) } } });
     ws1.columns = [{width:28},{width:24},{width:18},{width:18}];
-    addBanner(ws1, 'RESUMEN PRESUPUESTAL', 4, C.navyM);
+    // Estado de la línea base en el título: el Excel debe decir qué versión del presupuesto representa
+    let versionTitle = 'RESUMEN PRESUPUESTAL (sin línea base aprobada)';
+    try {
+      const bst = await require('../services/budgetVersions').budgetState(parseInt(req.params.projectId));
+      if (bst.state === 'en_aprobacion') versionTitle = 'RESUMEN PRESUPUESTAL — LÍNEA BASE EN APROBACIÓN';
+      else if (bst.current_version) versionTitle = `RESUMEN PRESUPUESTAL — VERSIÓN V${bst.current_version.version_number}${bst.current_version.kind === 'linea_base' ? ' (LÍNEA BASE)' : ` (LÍNEA BASE V${bst.baseline_version?.version_number || 1} + CAMBIOS)`}`;
+    } catch (_) { /* sin estado de versiones */ }
+    addBanner(ws1, versionTitle, 4, C.navyM);
 
     // KPI section title
     ws1.getRow(4).height = 8;

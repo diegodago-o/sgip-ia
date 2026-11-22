@@ -81,7 +81,7 @@ const roleMiddleware = (...requiredRoles) => (req, res, next) => {
 const ROLES = {
   admin:            { label: 'Administrador',       canEdit: true,  canApprove: true,  canManageUsers: true,  seeAllProjects: true  },
   gerente_proyecto: { label: 'Gerente de Proyecto',  canEdit: true,  canApprove: true,  canManageUsers: false, seeAllProjects: false },
-  director_pmo:     { label: 'Director PMO',         canEdit: false, canApprove: false, canManageUsers: false, seeAllProjects: true  },
+  director_pmo:     { label: 'Gerente de Programa',  canEdit: false, canApprove: true,  canManageUsers: false, seeAllProjects: true  },
   ceo:              { label: 'Dirección General',     canEdit: false, canApprove: false, canManageUsers: false, seeAllProjects: true  },
   apoyo:            { label: 'Apoyo / Seguimiento',   canEdit: true,  canApprove: false, canManageUsers: false, seeAllProjects: false },
 };

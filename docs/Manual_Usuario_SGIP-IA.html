@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual de Usuario — SGIP-IA</title>
+<style>
+/* ── TOKENS ── */
+:root {
+  --bg:        #F0F4F8;
+  --surface:   #FFFFFF;
+  --surface2:  #F8FAFC;
+  --border:    #D1DCE8;
+  --primary:   #1B3A5C;
+  --accent:    #1A7A72;
+  --accent-lt: #E6F4F3;
+  --amber:     #D97706;
+  --amber-lt:  #FEF3C7;
+  --red:       #DC2626;
+  --red-lt:    #FEE2E2;
+  --text:      #1E293B;
+  --muted:     #64748B;
+  --step-bg:   #1B3A5C;
+  --step-text: #FFFFFF;
+  --tag-m1:    #7C3AED; --tag-m1-bg: #EDE9FE;
+  --tag-m2:    #1A7A72; --tag-m2-bg: #E6F4F3;
+  --tag-m3:    #1D4ED8; --tag-m3-bg: #DBEAFE;
+  --tag-m4:    #B45309; --tag-m4-bg: #FEF3C7;
+  --tag-m5:    #DC2626; --tag-m5-bg: #FEE2E2;
+  --tag-m6:    #0F766E; --tag-m6-bg: #CCFBF1;
+  --tag-m7:    #9333EA; --tag-m7-bg: #F3E8FF;
+  --nav-w:     260px;
+  --radius:    8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #0B1426;
+    --surface:   #142038;
+    --surface2:  #1A2D4A;
+    --border:    #253554;
+    --primary:   #60A5FA;
+    --accent:    #34D399;
+    --accent-lt: #0D2E2B;
+    --amber:     #FCD34D;
+    --amber-lt:  #2D1E00;
+    --red:       #F87171;
+    --red-lt:    #2D0A0A;
+    --text:      #E2EAF4;
+    --muted:     #8BA3C1;
+    --step-bg:   #1D4ED8;
+    --step-text: #FFFFFF;
+    --tag-m1:    #A78BFA; --tag-m1-bg: #1F1547;
+    --tag-m2:    #34D399; --tag-m2-bg: #0D2E2B;
+    --tag-m3:    #60A5FA; --tag-m3-bg: #0D1F3C;
+    --tag-m4:    #FCD34D; --tag-m4-bg: #2D1E00;
+    --tag-m5:    #F87171; --tag-m5-bg: #2D0A0A;
+    --tag-m6:    #2DD4BF; --tag-m6-bg: #021C1A;
+    --tag-m7:    #C084FC; --tag-m7-bg: #1E0A33;
+  }
+}
+:root[data-theme="light"] {
+  --bg:#F0F4F8; --surface:#FFFFFF; --surface2:#F8FAFC; --border:#D1DCE8;
+  --primary:#1B3A5C; --accent:#1A7A72; --accent-lt:#E6F4F3;
+  --amber:#D97706; --amber-lt:#FEF3C7; --red:#DC2626; --red-lt:#FEE2E2;
+  --text:#1E293B; --muted:#64748B; --step-bg:#1B3A5C; --step-text:#FFFFFF;
+}
+:root[data-theme="dark"] {
+  --bg:#0B1426; --surface:#142038; --surface2:#1A2D4A; --border:#253554;
+  --primary:#60A5FA; --accent:#34D399; --accent-lt:#0D2E2B;
+  --amber:#FCD34D; --amber-lt:#2D1E00; --red:#F87171; --red-lt:#2D0A0A;
+  --text:#E2EAF4; --muted:#8BA3C1; --step-bg:#1D4ED8; --step-text:#FFFFFF;
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 15px;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── SIDEBAR ── */
+nav#sidebar {
+  width: var(--nav-w);
+  min-width: var(--nav-w);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.nav-brand {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand .logo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.nav-brand .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.nav-search {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.nav-search input {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+.nav-search input:focus { border-color: var(--accent); }
+.nav-section { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 12px 18px 4px; }
+nav a {
+  display: block;
+  padding: 5px 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  transition: all .15s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+nav a:hover { color: var(--text); background: var(--bg); }
+nav a.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-lt); font-weight: 600; }
+nav a.sub { padding-left: 30px; font-size: 12px; }
+
+.theme-toggle {
+  margin-top: auto;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.theme-toggle button {
+  flex: 1;
+  padding: 5px 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.theme-toggle button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* ── MAIN CONTENT ── */
+main {
+  flex: 1;
+  max-width: 860px;
+  padding: 40px 48px 80px;
+  min-width: 0;
+}
+
+/* ── HERO ── */
+.hero {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  border-radius: 14px;
+  padding: 36px 40px;
+  margin-bottom: 48px;
+  color: #fff;
+}
+.hero .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: 10px; }
+.hero h1 { font-size: 28px; font-weight: 700; line-height: 1.25; margin-bottom: 10px; text-wrap: balance; }
+.hero p { font-size: 14px; opacity: .85; max-width: 560px; }
+.hero-meta { display: flex; gap: 24px; margin-top: 22px; }
+.hero-meta span { font-size: 12px; opacity: .75; display: flex; align-items: center; gap: 5px; }
+
+/* ── SECTION ── */
+section { margin-bottom: 56px; scroll-margin-top: 24px; }
+section h2 {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--border);
+}
+section h2 .section-num {
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+section h3 { font-size: 16px; font-weight: 600; color: var(--text); margin: 24px 0 12px; }
+section h4 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; text-transform: uppercase; letter-spacing: .05em; }
+section p { margin-bottom: 12px; color: var(--text); }
+section ul, section ol { padding-left: 20px; margin-bottom: 14px; }
+section li { margin-bottom: 5px; }
+section code {
+  font-family: 'Menlo', 'Consolas', monospace;
+  font-size: 12.5px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--accent);
+}
+
+/* ── MODULE TAG ── */
+.mtag { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 2px 8px; letter-spacing: .04em; }
+.m1 { color: var(--tag-m1); background: var(--tag-m1-bg); }
+.m2 { color: var(--tag-m2); background: var(--tag-m2-bg); }
+.m3 { color: var(--tag-m3); background: var(--tag-m3-bg); }
+.m4 { color: var(--tag-m4); background: var(--tag-m4-bg); }
+.m5 { color: var(--tag-m5); background: var(--tag-m5-bg); }
+.m6 { color: var(--tag-m6); background: var(--tag-m6-bg); }
+.m7 { color: var(--tag-m7); background: var(--tag-m7-bg); }
+
+/* ── STEPS ── */
+.steps { display: flex; flex-direction: column; gap: 0; }
+.step {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-left: 2px solid var(--border);
+  padding-left: 20px;
+  margin-left: 14px;
+  position: relative;
+}
+.step:last-child { border-left-color: transparent; }
+.step-n {
+  position: absolute;
+  left: -14px;
+  top: 14px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--step-bg);
+  color: var(--step-text);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.step-body { flex: 1; }
+.step-body strong { font-weight: 600; display: block; margin-bottom: 3px; }
+.step-body p { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+/* ── CALLOUTS ── */
+.tip, .warning, .info, .danger {
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin: 14px 0;
+  font-size: 13.5px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.tip { background: var(--accent-lt); border-left: 3px solid var(--accent); }
+.tip .icon { color: var(--accent); }
+.warning { background: var(--amber-lt); border-left: 3px solid var(--amber); }
+.warning .icon { color: var(--amber); }
+.danger { background: var(--red-lt); border-left: 3px solid var(--red); }
+.danger .icon { color: var(--red); }
+.info { background: var(--surface2); border-left: 3px solid var(--primary); }
+.info .icon { color: var(--primary); }
+.tip strong, .warning strong, .info strong, .danger strong { font-weight: 600; }
+
+/* ── SCREEN MOCK ── */
+.screen {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 16px 0;
+  box-shadow: 0 4px 16px rgba(0,0,0,.08);
+}
+.screen-bar {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.screen-dot { width: 10px; height: 10px; border-radius: 50%; }
+.screen-url {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: monospace;
+}
+.screen-body { background: var(--surface); padding: 0; }
+
+/* App UI simulation */
+.app-layout { display: flex; height: 280px; }
+.app-sidebar {
+  width: 200px;
+  background: #1B3A5C;
+  padding: 12px 0;
+  flex-shrink: 0;
+}
+.app-sidebar .s-brand { padding: 0 14px 10px; color: #60A5FA; font-size: 12px; font-weight: 700; letter-spacing: .06em; border-bottom: 1px solid rgba(255,255,255,.1); }
+.app-sidebar a { display: block; padding: 6px 14px; color: rgba(255,255,255,.6); font-size: 11.5px; text-decoration: none; }
+.app-sidebar a.cur { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; border-left: 2px solid #34D399; }
+.app-main { flex: 1; overflow: hidden; background: #F0F4F8; padding: 14px; }
+.app-topbar {
+  background: #fff;
+  border-bottom: 1px solid #D1DCE8;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.app-topbar .t-title { font-weight: 600; color: #1B3A5C; }
+.app-topbar .t-user { color: #64748B; }
+
+/* Form mock */
+.form-mock { background: #fff; border: 1px solid #D1DCE8; border-radius: 8px; padding: 14px; margin: 6px 0; }
+.form-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.form-field { flex: 1; min-width: 120px; }
+.form-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748B; margin-bottom: 3px; display: block; }
+.form-input {
+  width: 100%;
+  border: 1px solid #D1DCE8;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  background: #F8FAFC;
+  color: #1E293B;
+}
+.form-input.filled { background: #EDE9FE; border-color: #7C3AED; }
+.form-input.highlight { background: #E6F4F3; border-color: #1A7A72; }
+.btn { display: inline-block; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; }
+.btn-primary { background: #1A7A72; color: #fff; }
+.btn-secondary { background: #fff; border: 1px solid #D1DCE8; color: #1B3A5C; }
+.btn-purple { background: #7C3AED; color: #fff; }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+
+/* Table mock */
+.table-mock { font-size: 11.5px; width: 100%; border-collapse: collapse; }
+.table-mock th { background: #F8FAFC; padding: 6px 10px; text-align: left; font-weight: 600; font-size: 10.5px; color: #64748B; border-bottom: 2px solid #D1DCE8; letter-spacing: .04em; }
+.table-mock td { padding: 6px 10px; border-bottom: 1px solid #F0F4F8; color: #1E293B; }
+.table-mock tr:last-child td { border-bottom: none; }
+
+/* Tabs mock */
+.tabs-mock { display: flex; border-bottom: 1px solid #D1DCE8; gap: 0; overflow-x: auto; background: #fff; }
+.tabs-mock a { padding: 7px 12px; font-size: 11.5px; color: #64748B; text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs-mock a.cur { color: #1A7A72; border-bottom-color: #1A7A72; font-weight: 600; }
+
+/* Status badges */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10.5px; font-weight: 600; }
+.badge-green { background: #D1FAE5; color: #065F46; }
+.badge-blue { background: #DBEAFE; color: #1D4ED8; }
+.badge-amber { background: #FEF3C7; color: #92400E; }
+.badge-red { background: #FEE2E2; color: #991B1B; }
+.badge-purple { background: #EDE9FE; color: #5B21B6; }
+.badge-gray { background: #F1F5F9; color: #475569; }
+
+/* Cards grid */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 10px 0; }
+.card { background: #fff; border: 1px solid #D1DCE8; border-radius: 8px; padding: 12px; }
+.card .c-label { font-size: 10px; color: #64748B; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.card .c-value { font-size: 18px; font-weight: 700; color: #1B3A5C; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.card .c-sub { font-size: 10.5px; color: #64748B; }
+
+/* ── TABLE OF FEATURES ── */
+.feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+.feat-item { display: flex; align-items: flex-start; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.feat-icon { font-size: 18px; flex-shrink: 0; }
+.feat-text strong { font-size: 13px; display: block; }
+.feat-text span { font-size: 12px; color: var(--muted); }
+
+/* ── INLINE PATH ── */
+.path { font-family: monospace; font-size: 12px; color: var(--accent); background: var(--accent-lt); padding: 2px 7px; border-radius: 4px; }
+.kbd { font-family: monospace; font-size: 11.5px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; box-shadow: 0 1px 0 var(--border); }
+
+/* ── DIVIDER ── */
+.div { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 720px) {
+  nav#sidebar { display: none; }
+  main { padding: 24px 18px 60px; }
+  .feat-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ SIDEBAR ══════════ -->
+<nav id="sidebar">
+  <div class="nav-brand">
+    <div class="logo">SGIP-IA</div>
+    <div class="sub">Manual de Usuario v2.0</div>
+  </div>
+  <div class="nav-search">
+    <input type="text" placeholder="Buscar en el manual…" id="search-input">
+  </div>
+
+  <div class="nav-section">Inicio</div>
+  <a href="#intro">Introducción al sistema</a>
+  <a href="#acceso">Acceso y login</a>
+  <a href="#dashboard">Dashboard de proyectos</a>
+  <a href="#crear">Crear un proyecto</a>
+
+  <div class="nav-section">Módulo 1 — Adjudicación</div>
+  <a href="#info" class="sub">Información del proyecto</a>
+  <a href="#documentos" class="sub">Documentos</a>
+  <a href="#obligaciones" class="sub">Obligaciones</a>
+  <a href="#hitos" class="sub">Hitos</a>
+  <a href="#polizas" class="sub">Pólizas</a>
+  <a href="#equipo" class="sub">Equipo</a>
+
+  <div class="nav-section">Módulo 2 — Presupuesto</div>
+  <a href="#presupuesto">Vista general</a>
+  <a href="#nomina" class="sub">Nómina</a>
+  <a href="#honorarios" class="sub">Honorarios</a>
+  <a href="#gastos" class="sub">Gastos Operativos</a>
+  <a href="#cuentas-puc" class="sub">Cuentas PUC</a>
+  <a href="#ingresos" class="sub">Flujo de Ingresos</a>
+  <a href="#estado-resultados" class="sub">Estado de Resultados</a>
+  <a href="#mensual" class="sub">Vista Mensual</a>
+
+  <div class="nav-section">Módulo 3 — Ejecución</div>
+  <a href="#cronograma" class="sub">Cronograma</a>
+  <a href="#progreso" class="sub">Avance y progreso</a>
+  <a href="#pagos" class="sub">Pagos y facturas</a>
+  <a href="#actas" class="sub">Actas de reunión</a>
+  <a href="#cambios" class="sub">Órdenes de cambio</a>
+  <a href="#riesgos" class="sub">Riesgos</a>
+  <a href="#correspondencia" class="sub">Correspondencia</a>
+
+  <div class="nav-section">Módulo 4 — Comité</div>
+  <a href="#comite">Comité directivo</a>
+
+  <div class="nav-section">Módulo 5 — Cierre</div>
+  <a href="#cierre-checklist" class="sub">Checklist de cierre</a>
+  <a href="#liquidacion" class="sub">Liquidación</a>
+  <a href="#lecciones" class="sub">Lecciones aprendidas</a>
+
+  <div class="nav-section">Módulos 6 y 7</div>
+  <a href="#indicadores">Indicadores / KPIs</a>
+  <a href="#ia">Motor de IA</a>
+
+  <div class="nav-section">Administrativo</div>
+  <a href="#sharepoint">SharePoint</a>
+  <a href="#admin">Gestión de usuarios</a>
+  <a href="#configuracion">Configuración</a>
+
+  <div class="theme-toggle">
+    <button onclick="setTheme('light')" id="btn-light">☀ Claro</button>
+    <button onclick="setTheme('dark')" id="btn-dark">☾ Oscuro</button>
+  </div>
+</nav>
+
+<!-- ══════════ MAIN ══════════ -->
+<main>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="eyebrow">Manual de usuario</div>
+  <h1>Sistema de Gestión Integral de Proyectos con IA</h1>
+  <p>Guía paso a paso para gestionar el ciclo completo de un proyecto: desde la adjudicación hasta el cierre, con trazabilidad financiera, documental y de equipo en tiempo real.</p>
+  <div class="hero-meta">
+    <span>📋 Versión 2.0.0</span>
+    <span>🏢 Tecnofactory S.A.S</span>
+    <span>🌐 sigp.tecnofactory.net.co</span>
+    <span>📅 2026</span>
+  </div>
+</div>
+
+<!-- ── INTRO ── -->
+<section id="intro">
+  <h2><span class="section-num">01</span> Introducción al sistema</h2>
+  <p>SGIP-IA es una plataforma web para la gestión integral de proyectos de ingeniería, consultoría y servicios en Colombia. Integra en un solo lugar: planificación financiera, ejecución, control documental, comité directivo, cierre y análisis con inteligencia artificial.</p>
+
+  <div class="feat-grid">
+    <div class="feat-item">
+      <div class="feat-icon">📁</div>
+      <div class="feat-text"><strong>Gestión documental</strong><span>Documentos, pólizas, obligaciones y firmas digitales</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">💰</div>
+      <div class="feat-text"><strong>Presupuesto y finanzas</strong><span>Nómina, honorarios, ingresos y retenciones Colombia</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">⚙️</div>
+      <div class="feat-text"><strong>Ejecución y control</strong><span>Cronograma, avance, pagos, actas y riesgos</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">🤖</div>
+      <div class="feat-text"><strong>Inteligencia Artificial</strong><span>Auto-completado de formularios y análisis de documentos</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">☁️</div>
+      <div class="feat-text"><strong>SharePoint integrado</strong><span>Sincronización automática con Microsoft 365</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">✍️</div>
+      <div class="feat-text"><strong>Firmas digitales</strong><span>Actas, correspondencia y documentos libres</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">📊</div>
+      <div class="feat-text"><strong>Indicadores y KPIs</strong><span>Panel de métricas globales de todos los proyectos</span></div>
+    </div>
+    <div class="feat-item">
+      <div class="feat-icon">📬</div>
+      <div class="feat-text"><strong>Email integrado</strong><span>Lectura de correo IMAP y envío SMTP desde el sistema</span></div>
+    </div>
+  </div>
+
+  <h3>Roles del sistema</h3>
+  <table class="table-mock" style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; overflow:hidden;">
+    <thead><tr><th>Rol</th><th>Nombre en pantalla</th><th>Acceso</th></tr></thead>
+    <tbody>
+      <tr><td><code>admin</code></td><td>Administrador</td><td>Acceso total: todos los proyectos, usuarios y configuración</td></tr>
+      <tr><td><code>director</code></td><td>Gerente de Proyecto</td><td>Sus proyectos asignados con control total</td></tr>
+      <tr><td><code>consultor</code></td><td>Apoyo</td><td>Solo lectura en proyectos asignados</td></tr>
+      <tr><td><code>visor</code></td><td>Gerente de Programa</td><td>Todos los proyectos, solo lectura</td></tr>
+      <tr><td><code>ceo</code></td><td>CEO</td><td>Todos los proyectos + indicadores globales</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── ACCESO ── -->
+<section id="acceso">
+  <h2><span class="section-num">02</span> Acceso y login</h2>
+  <p>Acceda al sistema desde cualquier navegador moderno (Chrome, Edge, Firefox, Safari).</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div>
+      <div class="screen-dot" style="background:#febc2e"></div>
+      <div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">https://sigp.tecnofactory.net.co</div>
+    </div>
+    <div class="screen-body">
+      <div style="display:flex; align-items:center; justify-content:center; padding:30px; background:#F0F4F8; min-height:220px;">
+        <div style="background:#fff; border-radius:12px; border:1px solid #D1DCE8; padding:28px 32px; width:300px; box-shadow:0 4px 20px rgba(0,0,0,.08);">
+          <div style="text-align:center; margin-bottom:18px;">
+            <div style="font-size:22px; font-weight:700; color:#1B3A5C;">SGIP-IA</div>
+            <div style="font-size:11.5px; color:#64748B; margin-top:2px;">Iniciar sesión en su cuenta</div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px;">Correo electrónico</div>
+            <div style="background:#E6F4F3; border:1.5px solid #1A7A72; border-radius:6px; padding:7px 10px; font-size:12px; color:#1E293B;">admin@sgip-ia.com</div>
+          </div>
+          <div style="margin-bottom:18px;">
+            <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px;">Contraseña</div>
+            <div style="background:#F8FAFC; border:1px solid #D1DCE8; border-radius:6px; padding:7px 10px; font-size:12px; color:#64748B;">••••••••</div>
+          </div>
+          <div style="background:#1A7A72; color:#fff; border-radius:7px; padding:9px; text-align:center; font-size:13px; font-weight:600;">Iniciar sesión</div>
+          <div style="text-align:center; margin-top:12px; font-size:11px; color:#64748B;">— o continuar con —</div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <div style="flex:1; border:1px solid #D1DCE8; border-radius:6px; padding:6px; text-align:center; font-size:11px;">🔵 Microsoft</div>
+            <div style="flex:1; border:1px solid #D1DCE8; border-radius:6px; padding:6px; text-align:center; font-size:11px;">🔴 Google</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Abrir el sistema</strong><p>Navegue a <code>https://sigp.tecnofactory.net.co</code>. Verá la pantalla de login.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Ingresar credenciales</strong><p>Escriba su correo electrónico y contraseña. La sesión dura 8 horas.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Opción SSO</strong><p>Si su empresa usa Microsoft 365, haga clic en <em>Microsoft</em> para iniciar sesión con su cuenta corporativa sin contraseña adicional.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Acceso concedido</strong><p>El sistema redirige al dashboard de proyectos según su rol.</p></div></div>
+  </div>
+
+  <div class="tip"><div class="icon">💡</div><div><strong>¿Olvidó su contraseña?</strong> Contacte al administrador del sistema para restablecerla desde el panel de Gestión de Usuarios.</div></div>
+</section>
+
+<!-- ── DASHBOARD ── -->
+<section id="dashboard">
+  <h2><span class="section-num">03</span> Dashboard de proyectos</h2>
+  <p>Al ingresar, el sistema muestra la lista de proyectos a los que tiene acceso. Los administradores y directores PMO ven todos los proyectos.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div>
+      <div class="screen-dot" style="background:#febc2e"></div>
+      <div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">sigp.tecnofactory.net.co/projects</div>
+    </div>
+    <div class="screen-body">
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="s-brand">SGIP-IA</div>
+          <a href="#" class="cur">📋 Proyectos</a>
+          <a href="#">📊 Indicadores</a>
+          <a href="#">🤖 IA</a>
+          <a href="#">👥 Comité</a>
+          <a href="#">⚙ Admin</a>
+        </div>
+        <div class="app-main">
+          <div class="app-topbar">
+            <span class="t-title">Mis proyectos</span>
+            <span><button class="btn btn-primary btn-sm">+ Nuevo proyecto</button></span>
+          </div>
+          <div style="padding:8px 0; display:flex; gap:6px; margin-bottom:6px;">
+            <span class="badge badge-blue">Todos (12)</span>
+            <span class="badge badge-green">Activos (8)</span>
+            <span class="badge badge-amber">En espera (2)</span>
+            <span class="badge badge-red">Cerrados (2)</span>
+          </div>
+          <table class="table-mock">
+            <thead><tr><th>Código</th><th>Proyecto</th><th>Cliente</th><th>Estado</th><th>Avance</th></tr></thead>
+            <tbody>
+              <tr><td>PRY-2024-001</td><td>Diseño vial km 12-18</td><td>INVIAS</td><td><span class="badge badge-green">Activo</span></td><td>68%</td></tr>
+              <tr><td>PRY-2024-002</td><td>Estudio hidrológico</td><td>CAR</td><td><span class="badge badge-amber">En espera</span></td><td>22%</td></tr>
+              <tr><td>PRY-2024-003</td><td>Interventoría puente</td><td>IDU</td><td><span class="badge badge-green">Activo</span></td><td>91%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Elementos del dashboard</h3>
+  <ul>
+    <li><strong>Filtros de estado:</strong> Todos / Activos / En espera / Cerrados / Liquidados</li>
+    <li><strong>Código del proyecto:</strong> Identificador único asignado al crear el proyecto</li>
+    <li><strong>Barra de avance:</strong> Porcentaje calculado desde el módulo de Progreso</li>
+    <li><strong>Acceso rápido:</strong> Clic en la fila → abre la ficha del proyecto</li>
+    <li><strong>Exportar:</strong> Botón "Exportar Excel" descarga el listado completo</li>
+  </ul>
+</section>
+
+<!-- ── CREAR PROYECTO ── -->
+<section id="crear">
+  <h2><span class="section-num">04</span> Crear un proyecto</h2>
+  <p>Solo los roles <strong>Admin</strong> y <strong>Gerente de Proyecto</strong> pueden crear proyectos. Hay dos formas: manual o asistida por IA.</p>
+
+  <h3>Opción A — Creación manual</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Hacer clic en "+ Nuevo proyecto"</strong><p>Botón en la esquina superior derecha del listado de proyectos.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Completar el formulario de información básica</strong><p>Los campos con asterisco (*) son obligatorios.</p></div></div>
+  </div>
+
+  <div class="form-mock">
+    <div class="form-row">
+      <div class="form-field"><span class="form-label">Código *</span><input class="form-input highlight" value="PRY-2025-001" readonly></div>
+      <div class="form-field"><span class="form-label">Nombre del proyecto *</span><input class="form-input" placeholder="Ej: Estudio ambiental río Bogotá"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-field"><span class="form-label">Cliente / Entidad *</span><input class="form-input" placeholder="Nombre del contratante"></div>
+      <div class="form-field"><span class="form-label">Valor del contrato (COP) *</span><input class="form-input" placeholder="$0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-field"><span class="form-label">Fecha inicio *</span><input class="form-input" type="date"></div>
+      <div class="form-field"><span class="form-label">Fecha fin *</span><input class="form-input" type="date"></div>
+      <div class="form-field"><span class="form-label">Plazo (meses)</span><input class="form-input" placeholder="6"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-field"><span class="form-label">Objeto del contrato</span><textarea class="form-input" rows="2" style="resize:vertical;" placeholder="Descripción del alcance del proyecto…"></textarea></div>
+    </div>
+    <div class="form-row">
+      <div class="form-field"><span class="form-label">No. Contrato</span><input class="form-input" placeholder="2025-CON-123"></div>
+      <div class="form-field"><span class="form-label">Estado inicial</span><select class="form-input"><option>Activo</option><option>En espera</option><option>Planificación</option></select></div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:4px;">
+      <button class="btn btn-primary">Guardar proyecto</button>
+      <button class="btn btn-secondary">Cancelar</button>
+    </div>
+  </div>
+
+  <h3>Opción B — Asistente IA</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Abrir el Asistente IA</strong><p>En la lista de proyectos, haga clic en el icono <span class="path">🤖 Crear con IA</span>.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Ingresar descripción en lenguaje natural</strong><p>Escriba o pegue el objeto del contrato y el sistema extrae automáticamente: nombre, cliente, valor, fechas y obligaciones clave.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Revisar y confirmar</strong><p>El formulario se pre-llena con los datos extraídos. Corrija lo necesario y guarde.</p></div></div>
+  </div>
+
+  <div class="tip"><div class="icon">💡</div><div>Después de crear el proyecto, el sistema lo redirige automáticamente a la ficha del proyecto, donde encontrará las pestañas de cada módulo.</div></div>
+</section>
+
+<hr class="div">
+
+<!-- ══════════ MÓDULO 1 ══════════ -->
+<section id="info">
+  <h2><span class="section-num">05</span> <span class="mtag m1">M1</span> Información del proyecto</h2>
+  <p>La pestaña <strong>Información</strong> es la ficha maestra del proyecto. Contiene todos los datos contractuales y permite editarlos en cualquier momento.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div><div class="screen-dot" style="background:#febc2e"></div><div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">sigp.tecnofactory.net.co/projects/42</div>
+    </div>
+    <div class="screen-body" style="padding:0;">
+      <div class="tabs-mock">
+        <a href="#" class="cur">ℹ Información</a>
+        <a href="#">📄 Documentos</a>
+        <a href="#">📋 Obligaciones</a>
+        <a href="#">⛳ Hitos</a>
+        <a href="#">🛡 Pólizas</a>
+        <a href="#">💰 Presupuesto</a>
+        <a href="#">👥 Equipo</a>
+        <a href="#">📌 Asignaciones</a>
+        <a href="#">☁ SharePoint</a>
+      </div>
+      <div style="padding:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="card"><div class="c-label">Contrato</div><div class="c-value" style="font-size:14px;">2025-CON-089</div></div>
+        <div class="card"><div class="c-label">Valor contrato</div><div class="c-value">$412 M</div></div>
+        <div class="card"><div class="c-label">Estado</div><div class="c-value"><span class="badge badge-green">Activo</span></div></div>
+        <div class="card"><div class="c-label">Avance</div><div class="c-value">68%</div><div class="c-sub">al día de hoy</div></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Campos editables</h3>
+  <ul>
+    <li><strong>Datos básicos:</strong> código, nombre, cliente, NIT, objeto, valor, No. contrato</li>
+    <li><strong>Fechas:</strong> inicio, fin real, prórroga</li>
+    <li><strong>Estado:</strong> Activo / En espera / Suspendido / Liquidado / Cerrado</li>
+    <li><strong>Supervisión:</strong> nombre y contacto del supervisor del contratante</li>
+    <li><strong>Acta de inicio:</strong> fecha y número del acta de inicio de obra/servicio</li>
+  </ul>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Clic en el botón ✏ Editar</strong><p>Aparecerá el formulario de edición en el mismo panel.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Modificar los campos necesarios</strong><p>Todos los campos son editables excepto el código del proyecto.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Guardar cambios</strong><p>Clic en <em>Guardar</em> o <kbd>Ctrl+Enter</kbd>. Los cambios se reflejan inmediatamente.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Sincronizar valor con presupuesto</strong><p>El botón <em>Sincronizar Valor</em> actualiza el valor del contrato desde el presupuesto calculado.</p></div></div>
+  </div>
+</section>
+
+<!-- ── DOCUMENTOS ── -->
+<section id="documentos">
+  <h2><span class="section-num">06</span> <span class="mtag m1">M1</span> Documentos</h2>
+  <p>Centraliza todos los documentos del proyecto: contratos, pólizas, informes, planos, actas y cualquier archivo relevante.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Ir a la pestaña Documentos</strong><p>Segunda pestaña en la ficha del proyecto.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Subir documento</strong><p>Clic en <em>Subir documento</em> → seleccionar archivo (PDF, Word, Excel, imágenes). El sistema almacena el archivo y registra: nombre, tipo, fecha de subida y usuario.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Asignar tipo de documento</strong><p>Seleccione la categoría: Contrato, Acta, Informe, Plano, Póliza, Otro.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Visualizar o descargar</strong><p>Los PDF se visualizan en el visor integrado (PDF.js). Los Word se muestran como HTML. Cualquier archivo puede descargarse.</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Sincronizar con SharePoint</strong><p>Con SharePoint configurado, el botón ☁ sube el archivo directamente a la carpeta del proyecto en SharePoint.</p></div></div>
+  </div>
+
+  <div class="tip"><div class="icon">💡</div><div>Los documentos subidos aquí pueden vincularse a pagos, actas y correspondencia desde sus respectivos módulos.</div></div>
+</section>
+
+<!-- ── OBLIGACIONES ── -->
+<section id="obligaciones">
+  <h2><span class="section-num">07</span> <span class="mtag m1">M1</span> Obligaciones</h2>
+  <p>Registro de todas las obligaciones contractuales (entregables, informes periódicos, capacitaciones, etc.) con su estado de cumplimiento.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Pestaña Obligaciones</strong><p>Muestra la lista de obligaciones con columnas: descripción, plazo, estado y observaciones.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar obligación</strong><p>Clic en <em>+ Agregar</em>. Complete: descripción, fecha límite y tipo (periódica, única).</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Actualizar estado</strong><p>Cambie el estado a: Pendiente → En proceso → Cumplida. El sistema registra la fecha de cambio.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Vincular documento</strong><p>En cada obligación puede adjuntar el documento que acredita su cumplimiento.</p></div></div>
+  </div>
+</section>
+
+<!-- ── HITOS ── -->
+<section id="hitos">
+  <h2><span class="section-num">08</span> <span class="mtag m1">M1</span> Hitos del proyecto</h2>
+  <p>Los hitos son eventos clave o cortes del proyecto (entrega de informes, pagos por avance, actas de parcial).</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Ir a la pestaña Hitos</strong><p>Vista de tabla con todos los hitos del proyecto.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar hito</strong><p>Complete: nombre, descripción, fecha programada y porcentaje de avance que representa.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Marcar cumplimiento</strong><p>Al lograr el hito, registre la fecha real de cumplimiento. El sistema calcula la variación de días.</p></div></div>
+  </div>
+</section>
+
+<!-- ── PÓLIZAS ── -->
+<section id="polizas">
+  <h2><span class="section-num">09</span> <span class="mtag m1">M1</span> Pólizas</h2>
+  <p>Gestión de las pólizas de seguro requeridas por el contrato (cumplimiento, estabilidad, responsabilidad civil, etc.).</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Pestaña Pólizas</strong><p>Lista de pólizas con semáforo de vencimiento.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Registrar póliza</strong><p>Complete: tipo, aseguradora, No. póliza, valor asegurado, fecha de inicio y fecha de vencimiento.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Adjuntar documento</strong><p>Suba el PDF de la póliza desde el campo de archivo.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Alertas de vencimiento</strong><p>El sistema marca en <span class="badge badge-amber">Amarillo</span> las que vencen en 30 días y en <span class="badge badge-red">Rojo</span> las ya vencidas.</p></div></div>
+  </div>
+</section>
+
+<!-- ── EQUIPO ── -->
+<section id="equipo">
+  <h2><span class="section-num">10</span> <span class="mtag m1">M1</span> Equipo del proyecto</h2>
+  <p>Asignación de los miembros del equipo de trabajo con su rol específico en el proyecto.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Pestaña Equipo</strong><p>Lista de personas asignadas al proyecto.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar miembro</strong><p>Seleccione el usuario del sistema y defina su cargo en el proyecto (Ej: Coordinador, Especialista ambiental).</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Definir fechas de vinculación</strong><p>Fecha de inicio y fin de participación en el proyecto. Útil para turnover de personal.</p></div></div>
+  </div>
+</section>
+
+<hr class="div">
+
+<!-- ══════════ MÓDULO 2 — PRESUPUESTO ══════════ -->
+<section id="presupuesto">
+  <h2><span class="section-num">11</span> <span class="mtag m2">M2</span> Presupuesto — Vista general</h2>
+  <p>El módulo de Presupuesto contiene todo el plan financiero del proyecto. Se accede desde la pestaña <strong>Presupuesto</strong> en la ficha del proyecto.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div><div class="screen-dot" style="background:#febc2e"></div><div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">sigp.tecnofactory.net.co/projects/42 → Presupuesto</div>
+    </div>
+    <div class="screen-body" style="padding:0;">
+      <div class="tabs-mock">
+        <a href="#" class="cur">📊 Estado de Resultados</a>
+        <a href="#">💵 Ingresos</a>
+        <a href="#">👷 Nómina</a>
+        <a href="#">🤝 Honorarios</a>
+        <a href="#">🏢 Gastos Oper.</a>
+        <a href="#">📒 Cuentas PUC</a>
+        <a href="#">📅 Mensual</a>
+      </div>
+      <div style="padding:14px;">
+        <div class="cards">
+          <div class="card"><div class="c-label">Ingresos presup.</div><div class="c-value" style="color:#065F46;">$412 M</div></div>
+          <div class="card"><div class="c-label">Egresos presup.</div><div class="c-value" style="color:#991B1B;">$398 M</div></div>
+          <div class="card"><div class="c-label">Margen</div><div class="c-value" style="color:#1B3A5C;">3.4%</div></div>
+          <div class="card"><div class="c-label">Plazo</div><div class="c-value" style="font-size:15px;">6 meses</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="info"><div class="icon">ℹ</div><div><strong>Flujo de trabajo recomendado:</strong> Nómina → Honorarios → Gastos Operativos → Cuentas PUC → Flujo de Ingresos → revisar Estado de Resultados.</div></div>
+</section>
+
+<!-- ── NÓMINA ── -->
+<section id="nomina">
+  <h2><span class="section-num">12</span> <span class="mtag m2">M2</span> Nómina</h2>
+  <p>Registro del personal de nómina vinculado al proyecto con sus cargas salariales y prestacionales.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Ir a la pestaña Nómina</strong><p>Dentro de Presupuesto, seleccione la sub-pestaña <em>Nómina</em>.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar persona</strong><p>Clic en <em>+ Agregar</em>. Complete: nombre, cargo, salario básico mensual, meses de vinculación y porcentaje de dedicación al proyecto.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Factor prestacional</strong><p>El sistema calcula automáticamente las prestaciones (cesantías, vacaciones, salud, pensión) aplicando el factor prestacional configurado (~52%).</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Total nómina</strong><p>La fila de totales muestra el costo total de nómina: salarios + prestaciones × meses × dedicación.</p></div></div>
+  </div>
+
+  <div class="tip"><div class="icon">💡</div><div>El costo total de nómina alimenta automáticamente los egresos en el Estado de Resultados.</div></div>
+</section>
+
+<!-- ── HONORARIOS ── -->
+<section id="honorarios">
+  <h2><span class="section-num">13</span> <span class="mtag m2">M2</span> Honorarios / Contratistas</h2>
+  <p>Registro de consultores, especialistas y contratistas independientes (no vinculados a nómina).</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sub-pestaña Honorarios</strong><p>Lista de contratistas con sus valores mensuales.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar contratista</strong><p>Ingrese: nombre o empresa, especialidad, valor mensual o por actividad, número de meses o unidades.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Tipo de contrato</strong><p>Seleccione: Contrato de prestación de servicios, Orden de compra u Otro.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Retenciones</strong><p>El sistema aplica automáticamente la RETEFUENTE para personas naturales (honorarios).</p></div></div>
+  </div>
+</section>
+
+<!-- ── GASTOS OPERATIVOS ── -->
+<section id="gastos">
+  <h2><span class="section-num">14</span> <span class="mtag m2">M2</span> Gastos Operativos</h2>
+  <p>Todos los costos directos del proyecto que no son personal: transporte, equipos, materiales, papelería, viáticos, etc.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sub-pestaña Gastos Oper.</strong><p>Lista categorizada de gastos.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar ítem</strong><p>Ingrese: descripción, categoría, cantidad, valor unitario y frecuencia (mensual, única, por viaje).</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>IVA de gastos</strong><p>Marque si el gasto incluye IVA. Esto afecta el cálculo de costos y la deducibilidad.</p></div></div>
+  </div>
+</section>
+
+<!-- ── CUENTAS PUC ── -->
+<section id="cuentas-puc">
+  <h2><span class="section-num">15</span> <span class="mtag m2">M2</span> Cuentas PUC</h2>
+  <p>Clasificación contable de los gastos del proyecto según el Plan Único de Cuentas colombiano.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sub-pestaña Cuentas PUC</strong><p>Vista de gastos clasificados por cuenta contable.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Asignar cuenta</strong><p>A cada ítem de gasto se le asigna la cuenta PUC correspondiente (Ej: 5105 - Personal / 5205 - Transporte).</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Exportar</strong><p>Use <em>Exportar Excel</em> para generar el informe contable por cuenta PUC.</p></div></div>
+  </div>
+</section>
+
+<!-- ── FLUJO DE INGRESOS ── -->
+<section id="ingresos">
+  <h2><span class="section-num">16</span> <span class="mtag m2">M2</span> Flujo de Ingresos</h2>
+  <p>Planificación del cronograma de facturación: cuándo y cuánto se espera cobrar. Cada fila es un hito de cobro que luego se vincula a un pago real.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div><div class="screen-dot" style="background:#febc2e"></div><div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">Presupuesto → Ingresos</div>
+    </div>
+    <div class="screen-body" style="padding:14px; background:#F8FAFC;">
+      <div style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; padding:12px; margin-bottom:10px;">
+        <div style="font-size:12px; font-weight:700; color:#1B3A5C; margin-bottom:8px;">⚙ Generar flujo de pagos automático</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+          <div><span class="form-label">No. de cortes</span><input class="form-input" value="6" style="width:100%;"></div>
+          <div><span class="form-label">Valor base (sin IVA)</span><input class="form-input" value="$346,515,370" style="width:100%;"></div>
+          <div><span class="form-label">IVA %</span><input class="form-input" value="19%" style="width:100%;"></div>
+          <div><span class="form-label">RETEFUENTE %</span><input class="form-input" value="3.5%" style="width:100%;"></div>
+        </div>
+        <button class="btn btn-primary btn-sm">🔄 Generar flujo</button>
+      </div>
+      <table class="table-mock" style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; overflow:hidden;">
+        <thead><tr><th>#</th><th>Concepto</th><th>Fecha programada</th><th>Base (sin IVA)</th><th>Gross (c/IVA)</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Corte #1</td><td>2025-02-28</td><td>$57,752,561</td><td>$68,725,548</td><td><span class="badge badge-amber">Pendiente</span></td></tr>
+          <tr><td>2</td><td>Corte #2</td><td>2025-03-31</td><td>$57,752,561</td><td>$68,725,548</td><td><span class="badge badge-green">Pagado</span></td></tr>
+          <tr><td>3</td><td>Corte #3</td><td>2025-04-30</td><td>$57,752,561</td><td>$68,725,548</td><td><span class="badge badge-blue">Facturado</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Generar flujo automático</strong><p>Ingrese el número de cortes de cobro, el valor base sin IVA, IVA% y las tasas de retención (RETEFUENTE%, RETEICA%, RETEIVA%, GMF%). El sistema divide el valor total en cuotas iguales y calcula todas las retenciones.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Ajustar manualmente</strong><p>Puede editar inline cada fila: cambiar la fecha, el concepto o el valor de cada corte. Útil cuando los cortes no son iguales (Ej: anticipo + cortes).</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Agregar corte adicional</strong><p>Clic en <em>+ Agregar pago</em> para ingresar un corte no previsto en la generación automática.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Estados del flujo</strong><p>Cada hito tiene un estado que se actualiza automáticamente cuando se registra el pago real: Pendiente → Facturado → Pagado.</p></div></div>
+  </div>
+
+  <div class="warning"><div class="icon">⚠</div><div><strong>Tasas de retención Colombia:</strong> Configure correctamente RETEFUENTE (3.5% servicios / 11% honorarios), RETEICA (según municipio) y GMF (4×1000 si aplica) antes de generar el flujo.</div></div>
+</section>
+
+<!-- ── ESTADO DE RESULTADOS ── -->
+<section id="estado-resultados">
+  <h2><span class="section-num">17</span> <span class="mtag m2">M2</span> Estado de Resultados</h2>
+  <p>Panel financiero con tres vistas: Presupuestado, Real Ejecutado y Comparación. Muestra las tres ganancias del proyecto.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div><div class="screen-dot" style="background:#febc2e"></div><div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">Presupuesto → Estado de Resultados</div>
+    </div>
+    <div class="screen-body" style="padding:12px; background:#F8FAFC;">
+      <div style="display:flex; gap:6px; margin-bottom:10px; justify-content:flex-end;">
+        <button class="btn btn-secondary btn-sm">Presupuestado</button>
+        <button class="btn btn-primary btn-sm">Real Ejecutado</button>
+        <button class="btn btn-secondary btn-sm">Comparación</button>
+      </div>
+      <div style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#F0FDF4; border-bottom:2px solid #D1FAE5; font-weight:700; font-size:12px;">
+          <span style="color:#065F46;">4 &nbsp; INGRESOS REALES (facturado)</span>
+          <span style="color:#065F46;">$412,352,291</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:6px 12px 6px 28px; font-size:11.5px; border-bottom:1px solid #F0F4F8; color:#64748B;">
+          <span>✅ Cobrado (pagado)</span><span>$68,725,548</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:6px 12px 6px 28px; font-size:11.5px; border-bottom:1px solid #F0F4F8; color:#D97706;">
+          <span>⏳ Pendiente de cobro</span><span>$343,626,743</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#FEF2F2; border-top:1px solid #FEE2E2; border-bottom:2px solid #FECACA; font-weight:700; font-size:12px;">
+          <span style="color:#991B1B;">5 &nbsp; EGRESOS EJECUTADOS</span>
+          <span style="color:#991B1B;">$408,725,594</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#EEF2FF; border-bottom:2px solid #C7D2FE; font-weight:700; font-size:12px;">
+          <span style="color:#1E40AF;">UC &nbsp; GANANCIA CONTABLE (4−5)</span>
+          <span style="color:#1E40AF;">$3,626,697</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#ECFDF5; border-bottom:2px solid #A7F3D0; font-weight:700; font-size:12px;">
+          <span style="color:#065F46;">UD &nbsp; GANANCIA DISTRIBUIBLE (UC−RF−AF)</span>
+          <span style="color:#065F46;">$2,050,432</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#FFF7ED; font-weight:700; font-size:12px;">
+          <span style="color:#92400E;">UR &nbsp; GANANCIA REAL (UD−GNC)</span>
+          <span style="color:#92400E;">$1,200,000</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Las tres ganancias del proyecto</h3>
+  <table class="table-mock" style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; overflow:hidden;">
+    <thead><tr><th>Indicador</th><th>Fórmula</th><th>Qué representa</th></tr></thead>
+    <tbody>
+      <tr><td><strong>UC — Ganancia Contable</strong></td><td>Ingresos − Egresos</td><td>Utilidad operativa antes de retenciones e impuestos</td></tr>
+      <tr><td><strong>UD — Ganancia Distribuible</strong></td><td>UC − RETEFUENTE − Activos Fijos</td><td>Dinero disponible para distribuir entre socios</td></tr>
+      <tr><td><strong>UR — Ganancia Real</strong></td><td>UD − Gastos No Contabilizados</td><td>Utilidad neta real considerando gastos extracontables</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Vista Comparación</h3>
+  <p>Muestra lado a lado Presupuestado vs Real Ejecutado, con la diferencia y variación porcentual en cada línea. Útil para identificar desviaciones del presupuesto a tiempo.</p>
+
+  <div class="tip"><div class="icon">💡</div><div>Los egresos del <strong>Real Ejecutado</strong> se alimentan automáticamente desde el módulo de Seguimiento Presupuestal (Budget Tracking) cuando el equipo registra gastos reales.</div></div>
+</section>
+
+<hr class="div">
+
+<!-- ══════════ MÓDULO 3 — EJECUCIÓN ══════════ -->
+<section id="cronograma">
+  <h2><span class="section-num">18</span> <span class="mtag m3">M3</span> Cronograma</h2>
+  <p>El cronograma del proyecto define las actividades, sus fechas y la ruta crítica. Se accede desde <strong>Ejecución → Cronograma</strong>.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Abrir Ejecución</strong><p>Menú lateral → <em>Ejecución</em> o pestaña <em>Ejecución</em> dentro del proyecto.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar actividad</strong><p>Clic en <em>+ Actividad</em>. Complete: nombre, descripción, fecha inicio, fecha fin programada, responsable y porcentaje de peso en el proyecto.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Actividades padre e hijas</strong><p>Puede crear jerarquías: una actividad padre agrupa actividades hijas. El avance del padre se calcula como el promedio ponderado de sus hijas.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Actualizar avance</strong><p>Al reportar progreso, el sistema actualiza el % completado de cada actividad y recalcula el avance global del proyecto.</p></div></div>
+  </div>
+</section>
+
+<!-- ── PROGRESO ── -->
+<section id="progreso">
+  <h2><span class="section-num">19</span> <span class="mtag m3">M3</span> Avance y Progreso</h2>
+  <p>Registro periódico del estado de avance del proyecto. Cada actualización queda en el historial.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sub-sección Progreso</strong><p>Muestra el historial de reportes de avance con la fecha y el porcentaje registrado.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Registrar actualización</strong><p>Clic en <em>+ Nueva actualización</em>. Ingrese: fecha del reporte, porcentaje completado, descripción de actividades realizadas y observaciones.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Estado general</strong><p>Seleccione el estado del proyecto: En tiempo / Con retraso / En riesgo. Este estado aparece en el dashboard.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Adjuntar evidencia</strong><p>Puede adjuntar documentos (fotos, informes) como evidencia del avance reportado.</p></div></div>
+  </div>
+</section>
+
+<!-- ── PAGOS ── -->
+<section id="pagos">
+  <h2><span class="section-num">20</span> <span class="mtag m3">M3</span> Pagos y Facturas</h2>
+  <p>Registro de los pagos reales recibidos (facturas emitidas al contratante). El módulo maneja automáticamente las retenciones fiscales de Colombia.</p>
+
+  <div class="screen">
+    <div class="screen-bar">
+      <div class="screen-dot" style="background:#ff5f57"></div><div class="screen-dot" style="background:#febc2e"></div><div class="screen-dot" style="background:#28c840"></div>
+      <div class="screen-url">Ejecución → Pagos</div>
+    </div>
+    <div class="screen-body" style="padding:0;">
+      <div style="padding:10px 14px; background:#F0FDF4; border-bottom:1px solid #A7F3D0; display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
+        <div class="card"><div class="c-label">Total facturado</div><div class="c-value" style="font-size:15px; color:#065F46;">$412 M</div></div>
+        <div class="card"><div class="c-label">Pagado</div><div class="c-value" style="font-size:15px; color:#1D4ED8;">$68 M</div></div>
+        <div class="card"><div class="c-label">Retenciones</div><div class="c-value" style="font-size:15px; color:#92400E;">$8 M</div></div>
+        <div class="card"><div class="c-label">Avance cobro</div><div class="c-value" style="font-size:15px;">16.6%</div></div>
+      </div>
+      <div style="padding:10px 14px;">
+        <table class="table-mock">
+          <thead><tr><th>#</th><th>Concepto</th><th>Factura</th><th>Gross</th><th>Net</th><th>Estado</th><th>Hito</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Corte mensual Feb</td><td>FE-001</td><td>$68,725,548</td><td>$61,500,000</td><td><span class="badge badge-green">Pagado</span></td><td>🔗 Corte #1</td></tr>
+            <tr><td>2</td><td>Corte mensual Mar</td><td>FE-002</td><td>$68,725,548</td><td>$61,500,000</td><td><span class="badge badge-blue">Aprobado</span></td><td>🔗 Corte #2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <h3>Registrar un nuevo pago</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Clic en "+ Registrar Pago"</strong><p>Abre el modal de nuevo pago.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Vincular al flujo de ingresos (recomendado)</strong><p>En la parte superior del modal, seleccione el hito del Flujo de Ingresos al que corresponde esta factura. El sistema pre-llena automáticamente: base, IVA, RETEFUENTE, RETEICA, RETEIVA y GMF desde las tasas configuradas en el hito.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Ingresar datos de la factura</strong><p>Complete: número de factura, fecha de factura, concepto y periodo (del / al).</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Verificar cálculos</strong><p>El panel inferior muestra en tiempo real: Base sin IVA → IVA → Gross (bruto) → RETEFUENTE → RETEICA → RETEIVA → GMF → Total a consignar (neto).</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Adjuntar factura</strong><p>Seleccione el documento PDF de la factura desde la sección de documentos del proyecto.</p></div></div>
+    <div class="step"><div class="step-n">6</div><div class="step-body"><strong>Guardar como borrador</strong><p>El pago queda en estado <span class="badge badge-gray">Borrador</span>. Puede editarlo antes de presentarlo.</p></div></div>
+  </div>
+
+  <h3>Flujo de estados de un pago</h3>
+  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin: 12px 0;">
+    <span class="badge badge-gray">Borrador</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="badge badge-amber">Presentado</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="badge badge-purple">En Revisión</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="badge badge-blue">Aprobado</span>
+    <span style="color:var(--muted);">→</span>
+    <span class="badge badge-green">Pagado</span>
+  </div>
+  <p>Al cambiar el estado del pago, el hito vinculado en el Flujo de Ingresos se actualiza automáticamente.</p>
+
+  <h3>Fórmula de retenciones (Colombia)</h3>
+  <div style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:14px; font-family:monospace; font-size:12px; line-height:2;">
+    Base sin IVA × IVA% = <strong>IVA</strong><br>
+    Base + IVA = <strong>GROSS (bruto)</strong><br>
+    IVA × RETEIVA% = <strong>RETEIVA</strong> (retención sobre IVA)<br>
+    Base × RETEFUENTE% = <strong>RETEFUENTE</strong> (retención en la fuente)<br>
+    Base × RETEICA% = <strong>RETEICA</strong> (retención ICA)<br>
+    Gross × GMF% = <strong>GMF</strong> (4×1000)<br>
+    Gross − RETEIVA − RETEFUENTE − RETEICA − GMF = <strong style="color:#1A7A72;">TOTAL A CONSIGNAR</strong>
+  </div>
+</section>
+
+<!-- ── ACTAS ── -->
+<section id="actas">
+  <h2><span class="section-num">21</span> <span class="mtag m3">M3</span> Actas de Reunión</h2>
+  <p>Generación y firma digital de actas de reunión. Las actas pueden ser firmadas por los asistentes desde sus dispositivos sin necesidad de imprimir.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Ir a Actas</strong><p>Sección Actas dentro de Ejecución. Muestra el listado de actas por número y fecha.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Crear nueva acta</strong><p>Clic en <em>+ Nueva Acta</em>. Complete: fecha, lugar, objetivo de la reunión, asistentes, temas tratados, compromisos y conclusiones.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Agregar asistentes</strong><p>Ingrese el nombre, cargo y correo de cada asistente. El sistema generará un enlace de firma individual para cada uno.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Enviar para firma</strong><p>Clic en <em>Enviar para firma</em>. Cada asistente recibe un correo con un enlace único para firmar digitalmente (sin necesidad de cuenta en el sistema).</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Monitorear firmas</strong><p>El sistema muestra en tiempo real quién ha firmado y quién está pendiente.</p></div></div>
+    <div class="step"><div class="step-n">6</div><div class="step-body"><strong>Generar PDF final</strong><p>Una vez firmada por todos, descargue el PDF del acta con todas las firmas incorporadas.</p></div></div>
+  </div>
+</section>
+
+<!-- ── CAMBIOS ── -->
+<section id="cambios">
+  <h2><span class="section-num">22</span> <span class="mtag m3">M3</span> Órdenes de Cambio</h2>
+  <p>Registro formal de adiciones, prórrogas y cambios al contrato original.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sección Cambios</strong><p>Lista de todas las modificaciones contractuales con su impacto en plazo y valor.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Registrar cambio</strong><p>Ingrese: tipo (Adición de valor / Prórroga de plazo / Suspensión), descripción, impacto en días, impacto en valor (positivo o negativo) y adjunte el documento soporte.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Aprobación</strong><p>El cambio pasa por estados: Propuesto → En revisión → Aprobado / Rechazado.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Impacto automático</strong><p>Los cambios aprobados de tipo Adición actualizan el valor del contrato. Las prórrogas actualizan la fecha de terminación en la información del proyecto.</p></div></div>
+  </div>
+</section>
+
+<!-- ── RIESGOS ── -->
+<section id="riesgos">
+  <h2><span class="section-num">23</span> <span class="mtag m3">M3</span> Registro de Riesgos</h2>
+  <p>Identificación, evaluación y seguimiento de los riesgos del proyecto mediante una matriz de probabilidad × impacto.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sección Riesgos</strong><p>Matriz de riesgos con semáforo de criticidad.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Registrar riesgo</strong><p>Ingrese: descripción, categoría (técnico, financiero, legal, ambiental), probabilidad (1-5) e impacto (1-5). El sistema calcula el nivel: Bajo / Medio / Alto / Crítico.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Plan de respuesta</strong><p>Defina la estrategia de respuesta (Mitigar / Transferir / Aceptar / Evitar) y el responsable.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Seguimiento</strong><p>Actualice el estado del riesgo: Activo / Materializado / Cerrado. Si se materializó, registre el impacto real.</p></div></div>
+  </div>
+</section>
+
+<!-- ── CORRESPONDENCIA ── -->
+<section id="correspondencia">
+  <h2><span class="section-num">24</span> <span class="mtag m3">M3</span> Correspondencia</h2>
+  <p>Gestión de comunicaciones formales del proyecto: oficios enviados (salida) y recibidos (entrada), con radicado y firma digital.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sección Correspondencia</strong><p>Vista unificada de correspondencia de entrada y salida. Filtros por dirección, estado y fecha.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Registrar oficio saliente</strong><p>Tipo: Salida. Complete: destinatario, asunto, cuerpo del oficio, fecha de envío. El sistema asigna un número consecutivo automático.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Registrar oficio entrante</strong><p>Tipo: Entrada. Ingrese: remitente, asunto, fecha de recibo, No. de radicado del remitente. Adjunte el PDF del oficio recibido.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Firma digital en oficios</strong><p>Para oficios de salida: clic en <em>Solicitar firma</em>. Los firmantes reciben un enlace para firmar desde cualquier dispositivo.</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Integración email</strong><p>Si el módulo de email está configurado, los correos entrantes se importan automáticamente como correspondencia de entrada.</p></div></div>
+  </div>
+
+  <h3>Configurar buzón de correo (IMAP)</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Sub-sección Configuración Email</strong><p>Dentro de Correspondencia, acceda a <em>⚙ Config. Email</em>.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Ingresar credenciales IMAP</strong><p>Servidor, puerto, usuario y contraseña del buzón del proyecto. Use contraseñas de aplicación para Gmail/Outlook.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Probar conexión</strong><p>Clic en <em>Probar</em>. El sistema intenta conectarse y muestra éxito o error específico.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Activar polling</strong><p>Active el interruptor. El sistema revisará el correo cada 5 minutos e importará los nuevos mensajes.</p></div></div>
+  </div>
+</section>
+
+<hr class="div">
+
+<!-- ── COMITÉ ── -->
+<section id="comite">
+  <h2><span class="section-num">25</span> <span class="mtag m4">M4</span> Comité Directivo</h2>
+  <p>Gestión de sesiones del comité de seguimiento del proyecto con actas, puntos tratados y compromisos.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Acceder al Comité</strong><p>Menú lateral → <em>👥 Comité</em>. Muestra el dashboard con todos los proyectos y sus sesiones.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Crear sesión</strong><p>En el proyecto correspondiente, clic en <em>+ Nueva sesión</em>. Ingrese: número de sesión, fecha, hora, lugar y participantes.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Agregar puntos del orden del día</strong><p>Cada punto tiene: descripción, decisión tomada y observaciones.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Registrar compromisos</strong><p>Por cada compromiso adquirido: descripción, responsable, fecha límite y estado (Pendiente / En proceso / Cumplido).</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Seguimiento de compromisos</strong><p>El dashboard del comité muestra los compromisos pendientes agrupados por proyecto y por fecha de vencimiento.</p></div></div>
+  </div>
+</section>
+
+<hr class="div">
+
+<!-- ── CIERRE ── -->
+<section id="cierre-checklist">
+  <h2><span class="section-num">26</span> <span class="mtag m5">M5</span> Checklist de Cierre</h2>
+  <p>Lista de verificación de todos los requisitos para el cierre formal del contrato.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Acceder a Cierre</strong><p>Menú lateral → <em>Cierre</em>, dentro del proyecto. Solo visible cuando el proyecto está en estado activo o cerrado.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Revisar checklist</strong><p>El sistema trae una lista predefinida de ítems de cierre: paz y salvo, entrega de informes, liquidación, devolución de garantías, etc.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Marcar cumplimiento</strong><p>Para cada ítem: marque ✅ Cumplido, ingrese la fecha y adjunte el documento soporte.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Porcentaje de cierre</strong><p>El sistema calcula el % de avance del proceso de cierre basado en los ítems marcados.</p></div></div>
+  </div>
+</section>
+
+<!-- ── LIQUIDACIÓN ── -->
+<section id="liquidacion">
+  <h2><span class="section-num">27</span> <span class="mtag m5">M5</span> Liquidación Financiera</h2>
+  <p>Cuadro final de liquidación del contrato con la conciliación entre lo pactado y lo ejecutado.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Pestaña Liquidación</strong><p>Dentro del módulo de Cierre.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Revisar valores</strong><p>El sistema precarga los valores del contrato, adiciones, pagos realizados y saldo pendiente desde los módulos de Presupuesto y Pagos.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Ajustes de liquidación</strong><p>Ingrese multas, descuentos o ajustes acordados en la liquidación. El sistema recalcula el saldo definitivo.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Exportar acta de liquidación</strong><p>Genere el PDF del acta de liquidación con todos los valores oficiales.</p></div></div>
+  </div>
+</section>
+
+<!-- ── LECCIONES ── -->
+<section id="lecciones">
+  <h2><span class="section-num">28</span> <span class="mtag m5">M5</span> Lecciones Aprendidas</h2>
+  <p>Registro del conocimiento generado durante el proyecto para mejorar futuros proyectos.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Pestaña Lecciones</strong><p>Formulario de registro de lecciones aprendidas.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar lección</strong><p>Ingrese: situación (qué ocurrió), impacto (consecuencia), acción correctiva (qué se hizo) y recomendación (qué hacer diferente). Clasifique por categoría: técnico, administrativo, financiero, HSE.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Calificación</strong><p>Asigne si fue una experiencia positiva (buena práctica) o negativa (problema a evitar).</p></div></div>
+  </div>
+</section>
+
+<hr class="div">
+
+<!-- ── INDICADORES ── -->
+<section id="indicadores">
+  <h2><span class="section-num">29</span> <span class="mtag m6">M6</span> Indicadores y KPIs</h2>
+  <p>Panel global de métricas de todos los proyectos de la empresa. Visible desde el menú lateral para roles <strong>Admin</strong>, <strong>Gerente de Programa</strong> y <strong>CEO</strong>.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Acceder a Indicadores</strong><p>Menú lateral → <em>📊 Indicadores</em>.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>KPIs globales</strong><p>Vista superior muestra: total de proyectos activos, valor total del portafolio, margen promedio, % de proyectos en tiempo y % de proyectos con riesgo.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Gráficas</strong><p>Distribución por estado, tendencia de avance mensual, distribución del portafolio por cliente y análisis de márgenes por proyecto.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Filtros</strong><p>Filtre por periodo, cliente, gerente de proyecto o estado para análisis específicos.</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Exportar</strong><p>Descargue el reporte de indicadores en Excel con todos los datos del portafolio.</p></div></div>
+  </div>
+</section>
+
+<hr class="div">
+
+<!-- ── IA ── -->
+<section id="ia">
+  <h2><span class="section-num">30</span> <span class="mtag m7">M7</span> Motor de Inteligencia Artificial</h2>
+  <p>El sistema incluye IA generativa (Anthropic Claude / OpenAI GPT-4) para acelerar el trabajo documental.</p>
+
+  <h3>Auto-completado de formularios</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Buscar el icono 🤖 en cualquier formulario</strong><p>El botón "Auto-completar con IA" está disponible en: creación de proyectos, obligaciones, riesgos y actas.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Pegar texto del contrato</strong><p>Copie y pegue el objeto del contrato o cualquier texto descriptivo en el campo de entrada.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>La IA extrae los datos</strong><p>El sistema analiza el texto y llena automáticamente los campos del formulario: nombre, valor, fechas, obligaciones clave, riesgos asociados.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Revisar y ajustar</strong><p>Siempre revise los datos extraídos antes de guardar. La IA puede cometer errores en valores numéricos o fechas.</p></div></div>
+  </div>
+
+  <h3>Análisis de documentos</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Subir documento</strong><p>En el módulo de Documentos, cargue el PDF del contrato o pliego de condiciones.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Solicitar análisis</strong><p>Clic en el icono 🤖 junto al documento. La IA extrae: obligaciones, fechas clave, valores, penalidades y entregables.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Importar hallazgos</strong><p>Los datos extraídos pueden importarse directamente a los módulos de Obligaciones, Hitos o Información del proyecto.</p></div></div>
+  </div>
+
+  <h3>Configurar las API keys de IA</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Configuración → API Keys</strong><p>Solo accesible para Admin.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Agregar API Key</strong><p>Ingrese la clave de Anthropic (<code>sk-ant-...</code>) u OpenAI (<code>sk-...</code>). La clave se almacena cifrada.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Seleccionar modelo activo</strong><p>Elija qué proveedor usar como principal. El sistema usa el otro como fallback automático.</p></div></div>
+  </div>
+
+  <div class="tip"><div class="icon">💡</div><div>El sistema aplica un límite de 60 llamadas a la IA por hora por usuario para controlar los costos de API.</div></div>
+</section>
+
+<hr class="div">
+
+<!-- ── SHAREPOINT ── -->
+<section id="sharepoint">
+  <h2><span class="section-num">31</span> SharePoint y Microsoft 365</h2>
+  <p>Sincronización bidireccional con SharePoint para almacenamiento documental en la nube corporativa.</p>
+
+  <h3>Configurar la integración (Admin)</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Configuración → SharePoint</strong><p>Acceda como administrador.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Ingresar datos de Azure AD</strong><p>Complete: Tenant ID, Client ID, Client Secret y URL del sitio SharePoint. Estos datos los provee el administrador de Azure AD.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Probar conexión</strong><p>Clic en <em>Probar</em> para verificar que las credenciales son correctas.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Vincular proyecto a carpeta SP</strong><p>En la pestaña <em>SharePoint</em> de cada proyecto, seleccione la carpeta de SharePoint que corresponde al proyecto.</p></div></div>
+  </div>
+
+  <h3>Usar SharePoint en documentos</h3>
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Subir a SharePoint</strong><p>En cualquier documento del proyecto, clic en ☁ → el archivo se sube a la carpeta de SharePoint vinculada.</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Cobertura documental</strong><p>La pestaña <em>SharePoint</em> muestra qué documentos contractuales están en el sistema vs. cuáles faltan subir a SharePoint.</p></div></div>
+  </div>
+</section>
+
+<!-- ── ADMIN ── -->
+<section id="admin">
+  <h2><span class="section-num">32</span> Gestión de Usuarios</h2>
+  <p>Panel de administración exclusivo para el rol <strong>Admin</strong>. Acceso desde el menú lateral → <em>⚙ Admin</em>.</p>
+
+  <div class="steps">
+    <div class="step"><div class="step-n">1</div><div class="step-body"><strong>Ver listado de usuarios</strong><p>Tabla con todos los usuarios: nombre, correo, rol y estado (activo/inactivo).</p></div></div>
+    <div class="step"><div class="step-n">2</div><div class="step-body"><strong>Crear usuario</strong><p>Clic en <em>+ Nuevo usuario</em>. Complete: nombre completo, correo electrónico, contraseña inicial y rol. El usuario puede cambiar su contraseña al primer ingreso.</p></div></div>
+    <div class="step"><div class="step-n">3</div><div class="step-body"><strong>Editar rol</strong><p>Seleccione el usuario y cambie su rol. El cambio aplica en la próxima sesión del usuario.</p></div></div>
+    <div class="step"><div class="step-n">4</div><div class="step-body"><strong>Desactivar usuario</strong><p>Cambie el estado a <em>Inactivo</em> para bloquear el acceso sin eliminar el historial.</p></div></div>
+    <div class="step"><div class="step-n">5</div><div class="step-body"><strong>Restablecer contraseña</strong><p>Ingrese una nueva contraseña temporal para el usuario desde el panel de edición.</p></div></div>
+  </div>
+
+  <div class="warning"><div class="icon">⚠</div><div><strong>Importante:</strong> No elimine usuarios del sistema. Desactívelos para preservar la trazabilidad de las acciones realizadas.</div></div>
+</section>
+
+<!-- ── CONFIG ── -->
+<section id="configuracion">
+  <h2><span class="section-num">33</span> Configuración del Sistema</h2>
+  <p>Parámetros globales del sistema. Acceso desde <em>⚙ Configuración</em>, solo para <strong>Admin</strong>.</p>
+
+  <table class="table-mock" style="background:#fff; border-radius:8px; border:1px solid #D1DCE8; overflow:hidden;">
+    <thead><tr><th>Sección</th><th>Qué se configura</th></tr></thead>
+    <tbody>
+      <tr><td><strong>General</strong></td><td>Nombre de la empresa, logo, zona horaria, moneda</td></tr>
+      <tr><td><strong>API Keys IA</strong></td><td>Anthropic y OpenAI — claves y modelo activo</td></tr>
+      <tr><td><strong>SharePoint</strong></td><td>Azure AD, Client ID, Client Secret, URL sitio SP</td></tr>
+      <tr><td><strong>Email (SMTP)</strong></td><td>Servidor, puerto, usuario, contraseña para envío</td></tr>
+      <tr><td><strong>Notificaciones</strong></td><td>Alertas de pólizas, compromisos y vencimientos</td></tr>
+      <tr><td><strong>Tasas por defecto</strong></td><td>IVA%, RETEFUENTE%, RETEICA% aplicables a todos los proyectos</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="div">
+
+<!-- ── FLUJO COMPLETO ── -->
+<section id="flujo-completo">
+  <h2><span class="section-num">34</span> Flujo completo de un proyecto</h2>
+  <p>Resumen del ciclo de vida de un proyecto en SGIP-IA de principio a fin:</p>
+
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin-top:16px;">
+    <div style="display:flex; align-items:stretch;">
+      <div style="background:#7C3AED; width:4px; flex-shrink:0;"></div>
+      <div style="padding:12px 16px; flex:1; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;"><span class="mtag m1">M1 Adjudicación</span></div>
+        <p style="font-size:13px; margin:0; color:var(--muted);">Crear proyecto → Cargar documentos → Registrar obligaciones, pólizas e hitos → Asignar equipo</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:stretch;">
+      <div style="background:#1A7A72; width:4px; flex-shrink:0;"></div>
+      <div style="padding:12px 16px; flex:1; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;"><span class="mtag m2">M2 Planificación</span></div>
+        <p style="font-size:13px; margin:0; color:var(--muted);">Ingresar nómina + honorarios + gastos → Generar flujo de ingresos → Revisar Estado de Resultados presupuestado</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:stretch;">
+      <div style="background:#1D4ED8; width:4px; flex-shrink:0;"></div>
+      <div style="padding:12px 16px; flex:1; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;"><span class="mtag m3">M3 Ejecución</span></div>
+        <p style="font-size:13px; margin:0; color:var(--muted);">Cronograma → Reportar avance → Registrar pagos (vinculados al flujo) → Generar actas → Gestionar cambios y riesgos → Manejar correspondencia</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:stretch;">
+      <div style="background:#B45309; width:4px; flex-shrink:0;"></div>
+      <div style="padding:12px 16px; flex:1; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;"><span class="mtag m4">M4 Comité</span></div>
+        <p style="font-size:13px; margin:0; color:var(--muted);">Sesiones periódicas → Puntos y decisiones → Compromisos con seguimiento → Actas del comité</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:stretch;">
+      <div style="background:#DC2626; width:4px; flex-shrink:0;"></div>
+      <div style="padding:12px 16px; flex:1;">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;"><span class="mtag m5">M5 Cierre</span></div>
+        <p style="font-size:13px; margin:0; color:var(--muted);">Checklist de cierre → Liquidación financiera → Lecciones aprendidas → Cambiar estado a Liquidado</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div style="height:60px;"></div>
+
+</main>
+
+<script>
+// Theme toggle
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('btn-light').classList.toggle('on', t === 'light');
+  document.getElementById('btn-dark').classList.toggle('on', t === 'dark');
+  localStorage.setItem('sgip-theme', t);
+}
+const saved = localStorage.getItem('sgip-theme');
+if (saved) setTheme(saved);
+
+// Active nav on scroll
+const sections = document.querySelectorAll('section[id]');
+const links = document.querySelectorAll('nav a[href^="#"]');
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(l => {
+        l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+      });
+    }
+  });
+}, { rootMargin: '-20% 0px -75% 0px' });
+sections.forEach(s => io.observe(s));
+
+// Search
+document.getElementById('search-input').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  links.forEach(l => {
+    const text = l.textContent.toLowerCase();
+    l.style.display = q && !text.includes(q) ? 'none' : '';
+  });
+});
+</script>
+</body>
+</html>

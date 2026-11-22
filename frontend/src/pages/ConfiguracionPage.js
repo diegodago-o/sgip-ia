@@ -1198,7 +1198,7 @@ const ROLES = [
   { value: 'apoyo',          label: 'Apoyo' },
   { value: 'coordinador',    label: 'Coordinador' },
   { value: 'director',       label: 'Director' },
-  { value: 'director_pmo',   label: 'Director PMO' },
+  { value: 'director_pmo',   label: 'Gerente de Programa' },
   { value: 'admin',          label: 'Administrador' },
 ];
 

@@ -63,6 +63,12 @@ router.get('/:projectId/tracking', [param('projectId').isInt()], async (req, res
       execMap[r.mes] = { ejecutado: parseFloat(r.ejecutado || 0), items_total: r.items_total, items_filled: r.items_filled };
     }
 
+    // Planeado de la línea base aprobada (foto V1), para comparar además del presupuesto vigente
+    const V = require('../services/budgetVersions');
+    const baseline = await V.getBaseline(pid);
+    const current = await V.getCurrentVersion(pid);
+    const baseByMonth = baseline ? V.plannedByMonth(baseline.snapshot, pm) : null;
+
     const months = [];
     for (let m = 1; m <= pm; m++) {
       // Planned from budget tables
@@ -79,30 +85,38 @@ router.get('/:projectId/tracking', [param('projectId').isInt()], async (req, res
       const planeado = parseFloat(payroll[0].total) + parseFloat(contractors[0].total) + parseFloat(expenses[0].total);
       const exec = execMap[m] || { ejecutado: 0, items_total: 0, items_filled: 0 };
 
+      const planeadoBase = baseByMonth ? baseByMonth[m - 1].total : null;
       months.push({
         mes: m, label: monthLabel(startDate, m),
-        planeado, ejecutado: exec.ejecutado,
+        planeado, planeado_base: planeadoBase, ejecutado: exec.ejecutado,
         desviacion: exec.ejecutado - planeado,
+        desviacion_base: planeadoBase == null ? null : exec.ejecutado - planeadoBase,
         items_total: exec.items_total, items_diligenciados: exec.items_filled,
         tiene_datos: exec.ejecutado > 0,
       });
     }
 
-    let acumPlaneado = 0, acumEjecutado = 0;
+    let acumPlaneado = 0, acumEjecutado = 0, acumBase = 0;
     for (const m of months) {
       acumPlaneado += m.planeado;
       acumEjecutado += m.ejecutado;
+      acumBase += m.planeado_base || 0;
       m.acumulado_planeado = acumPlaneado;
+      m.acumulado_planeado_base = baseByMonth ? acumBase : null;
       m.acumulado_ejecutado = acumEjecutado;
       m.acum_desviacion = acumEjecutado - acumPlaneado;
     }
 
     res.json({
       data: months, project_months: pm,
+      baseline: baseline ? { id: baseline.id, version_number: baseline.version_number, implemented_at: baseline.implemented_at } : null,
+      current_version: current ? { id: current.id, version_number: current.version_number, implemented_at: current.implemented_at } : null,
       totals: {
-        planeado: acumPlaneado, ejecutado: acumEjecutado,
+        planeado: acumPlaneado, planeado_base: baseByMonth ? acumBase : null, ejecutado: acumEjecutado,
         desviacion: acumEjecutado - acumPlaneado,
         desviacion_pct: acumPlaneado > 0 ? ((acumEjecutado - acumPlaneado) / acumPlaneado * 100) : 0,
+        desviacion_base: baseByMonth ? acumEjecutado - acumBase : null,
+        desviacion_base_pct: baseByMonth && acumBase > 0 ? ((acumEjecutado - acumBase) / acumBase * 100) : null,
       }
     });
   } catch (err) { console.error('Budget tracking:', err); res.status(500).json({ error: err.message }); }

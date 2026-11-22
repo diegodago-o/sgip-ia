@@ -3,10 +3,24 @@ import { budgetAPI, exportsAPI } from '../../services/api';
 import {
   Plus, Trash2, Edit2, Save, Loader2, X, DollarSign, Users, Briefcase,
   Building, Car, Settings, AlertCircle, CheckCircle2, BarChart3, ChevronDown, Download, RefreshCw,
+  Lock, History, Send, GitCompare, XCircle, ClipboardCheck, ArrowLeft,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 function fm(v) { return v != null ? new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(v) : '$0'; }
+const fd = x => x ? new Date(x).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+const fdt = x => x ? new Date(x).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+
+// Si el backend rechazó la escritura por línea base (409 BUDGET_LOCKED) devuelve el mensaje; si no, null.
+const lockedError = e => (e?.response?.status === 409 && e?.response?.data?.code === 'BUDGET_LOCKED') ? (e.response.data.error || 'El presupuesto tiene línea base y no se puede modificar') : null;
+
+function LockedNote() {
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 mb-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+      <Lock className="w-3.5 h-3.5 flex-shrink-0"/> Presupuesto con línea base: modifíquelo desde Control de cambios (Ejecución → Cambios).
+    </div>
+  );
+}
 
 const EXP_CATS = [
   { key:'arriendo_equipos', label:'Arriendo y Equipos', icon:'🏢' },
@@ -38,7 +52,7 @@ function InlineField({ value, onChange, type='text', placeholder='', className='
 }
 
 // ═══ INCOME TAB ═══
-function IncomeTab({ projectId, onUpdate }) {
+function IncomeTab({ projectId, onUpdate, locked = false }) {
   const [schedule, setSchedule] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showGenerate, setShowGenerate] = useState(false);
@@ -64,8 +78,8 @@ function IncomeTab({ projectId, onUpdate }) {
 
   const handleGenerate = async () => { if (!genVal) return; try { await budgetAPI.incomeScheduleGenerate(projectId, { tipo_pago: genType, valor_mensual_sin_iva: parseFloat(genVal)||0, aplica_iva: genAplicaIva, retefuente_pct: parseFloat(genRetefuente)||0, reteica_pct: parseFloat(genReteica)||0, reteiva_pct: parseFloat(genReteiva)||0, gmf_pct: parseFloat(genGmf)||0 }); setShowGenerate(false); load(); } catch(e) { alert(e.response?.data?.error||'Error'); } };
   const handleAddSched = async () => { if (!newSched.valor_sin_iva) return; try { await budgetAPI.incomeScheduleAdd(projectId, newSched); setNewSched({ tipo_pago:'hito', mes:'', descripcion:'', valor_sin_iva:'' }); setAddingSched(false); load(); } catch(e) { alert(e.response?.data?.error||'Error'); } };
-  const handleSaveSched = async (id) => { try { await budgetAPI.incomeScheduleUpdate(projectId, id, { ...editSchedData, valor_sin_iva: parseFloat(editSchedData.valor_sin_iva)||0, aplica_iva: editSchedData.aplica_iva !== false }); setEditSchedId(null); load(); } catch {} };
-  const handleDeleteSched = async (id) => { await budgetAPI.incomeScheduleDelete(projectId, id); load(); };
+  const handleSaveSched = async (id) => { try { await budgetAPI.incomeScheduleUpdate(projectId, id, { ...editSchedData, valor_sin_iva: parseFloat(editSchedData.valor_sin_iva)||0, aplica_iva: editSchedData.aplica_iva !== false }); setEditSchedId(null); load(); } catch(e) { alert(e.response?.data?.error||'Error al guardar'); } };
+  const handleDeleteSched = async (id) => { try { await budgetAPI.incomeScheduleDelete(projectId, id); load(); } catch(e) { alert(e.response?.data?.error||'Error al eliminar'); } };
 
   if (loading) return <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-brand-500" /></div>;
 
@@ -76,15 +90,18 @@ function IncomeTab({ projectId, onUpdate }) {
     <div className="space-y-6">
       {/* Flujo de Ingresos */}
       <div>
+        {locked && <LockedNote/>}
         <div className="flex items-center justify-between mb-2">
           <div>
             <h4 className="text-sm font-bold text-brand-900">Flujo de Ingresos (Forma de Pago)</h4>
             <p className="text-xs text-surface-400">Defina cómo se recibirán los pagos durante la ejecución. El IVA (19%) es opcional por pago.</p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={()=>setShowGenerate(!showGenerate)} className="text-xs px-2 py-1 rounded bg-blue-100 text-blue-700 hover:bg-blue-200 flex items-center gap-1"><Settings className="w-3 h-3"/> Generar flujo</button>
-            <button onClick={()=>setAddingSched(!addingSched)} className="text-xs px-2 py-1 rounded bg-emerald-100 text-emerald-700 hover:bg-emerald-200 flex items-center gap-1"><Plus className="w-3 h-3"/> Agregar pago</button>
-          </div>
+          {!locked && (
+            <div className="flex gap-2">
+              <button onClick={()=>setShowGenerate(!showGenerate)} className="text-xs px-2 py-1 rounded bg-blue-100 text-blue-700 hover:bg-blue-200 flex items-center gap-1"><Settings className="w-3 h-3"/> Generar flujo</button>
+              <button onClick={()=>setAddingSched(!addingSched)} className="text-xs px-2 py-1 rounded bg-emerald-100 text-emerald-700 hover:bg-emerald-200 flex items-center gap-1"><Plus className="w-3 h-3"/> Agregar pago</button>
+            </div>
+          )}
         </div>
 
         {/* Generate form */}
@@ -320,8 +337,8 @@ function IncomeTab({ projectId, onUpdate }) {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={s.id} className={`group border-b border-surface-50 hover:bg-surface-50 cursor-pointer ${idx%2===1?'bg-surface-50/30':''}`}
-                    onClick={()=>{setEditSchedId(s.id);setEditSchedData({tipo_pago:s.tipo_pago,mes:s.mes,descripcion:s.descripcion||'',valor_sin_iva:parseFloat(s.valor_sin_iva)||0,estado:s.estado||'pendiente',aplica_iva:parseFloat(s.valor_iva||0)>0,retefuente_pct:s.retefuente_pct||0,reteica_pct:s.reteica_pct||0,reteiva_pct:s.reteiva_pct||0,gmf_pct:s.gmf_pct||0});}}>
+                  <tr key={s.id} className={`group border-b border-surface-50 hover:bg-surface-50 ${locked?'':'cursor-pointer'} ${idx%2===1?'bg-surface-50/30':''}`}
+                    onClick={()=>{if(locked)return;setEditSchedId(s.id);setEditSchedData({tipo_pago:s.tipo_pago,mes:s.mes,descripcion:s.descripcion||'',valor_sin_iva:parseFloat(s.valor_sin_iva)||0,estado:s.estado||'pendiente',aplica_iva:parseFloat(s.valor_iva||0)>0,retefuente_pct:s.retefuente_pct||0,reteica_pct:s.reteica_pct||0,reteiva_pct:s.reteiva_pct||0,gmf_pct:s.gmf_pct||0});}}>
                     <td className="px-3 py-2"><span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${s.tipo_pago==='mensual'?'bg-blue-100 text-blue-700':s.tipo_pago==='hito'?'bg-amber-100 text-amber-700':'bg-purple-100 text-purple-700'}`}>{s.tipo_pago==='mensual'?'Mensual':s.tipo_pago==='hito'?'Hito':'Único'}</span></td>
                     <td className="px-3 py-2 text-center font-mono text-xs text-surface-600">{s.mes||'—'}</td>
                     <td className="px-3 py-2 text-surface-700 text-xs">{s.descripcion||`Pago mes ${s.mes}`}</td>
@@ -335,7 +352,7 @@ function IncomeTab({ projectId, onUpdate }) {
                         {s.estado==='pagado'?'✅ Pagado':s.estado==='facturado'?'🔗 Facturado':'Pendiente'}
                       </span>
                     </td>
-                    <td className="px-1" onClick={e=>e.stopPropagation()}><button onClick={()=>handleDeleteSched(s.id)} className="w-5 h-5 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button></td>
+                    <td className="px-1" onClick={e=>e.stopPropagation()}>{!locked && <button onClick={()=>handleDeleteSched(s.id)} className="w-5 h-5 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -351,7 +368,7 @@ function IncomeTab({ projectId, onUpdate }) {
         ) : (
           <div className="text-center py-6 bg-surface-50 rounded-xl border border-dashed border-surface-200">
             <p className="text-sm text-surface-400 mb-2">No hay flujo de ingresos definido</p>
-            <p className="text-xs text-surface-300">Use "Generar flujo" para crear pagos mensuales automáticos o "Agregar pago" para hitos individuales</p>
+            {!locked && <p className="text-xs text-surface-300">Use "Generar flujo" para crear pagos mensuales automáticos o "Agregar pago" para hitos individuales</p>}
           </div>
         )}
       </div>
@@ -360,7 +377,7 @@ function IncomeTab({ projectId, onUpdate }) {
 }
 
 // ═══ PAYROLL TAB ═══
-function PayrollTab({ projectId, projectMonths, onUpdate }) {
+function PayrollTab({ projectId, projectMonths, onUpdate, locked = false }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -368,12 +385,13 @@ function PayrollTab({ projectId, projectMonths, onUpdate }) {
   const load = useCallback(async () => { try { const {data} = await budgetAPI.payrollList(projectId); setItems(data.data); } catch{} finally{setLoading(false);} }, [projectId]);
   useEffect(()=>{load();},[load]);
 
-  const handleDelete = async(id)=>{ if(!window.confirm('¿Eliminar?'))return; await budgetAPI.payrollDelete(projectId,id); load(); onUpdate(); };
+  const handleDelete = async(id)=>{ if(!window.confirm('¿Eliminar?'))return; try { await budgetAPI.payrollDelete(projectId,id); load(); onUpdate(); } catch(e) { alert(e.response?.data?.error||'Error al eliminar'); } };
 
   if (loading) return <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-brand-500" /></div>;
 
   return (
     <div>
+      {locked && <LockedNote/>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="bg-surface-50">
@@ -407,8 +425,10 @@ function PayrollTab({ projectId, projectMonths, onUpdate }) {
                 <td className="px-3 py-2.5 text-center">{item.meses_vinculacion}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs font-bold text-brand-900">{fm(item.costo_total)}</td>
                 <td className="px-2 flex gap-1">
-                  <button onClick={()=>setModal(item)} className="w-6 h-6 rounded hover:bg-surface-100 flex items-center justify-center opacity-0 group-hover:opacity-100"><Edit2 className="w-3 h-3 text-surface-400"/></button>
-                  <button onClick={()=>handleDelete(item.id)} className="w-6 h-6 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button>
+                  {!locked && <>
+                    <button onClick={()=>setModal(item)} className="w-6 h-6 rounded hover:bg-surface-100 flex items-center justify-center opacity-0 group-hover:opacity-100"><Edit2 className="w-3 h-3 text-surface-400"/></button>
+                    <button onClick={()=>handleDelete(item.id)} className="w-6 h-6 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button>
+                  </>}
                 </td>
               </tr>
               );})}
@@ -428,7 +448,7 @@ function PayrollTab({ projectId, projectMonths, onUpdate }) {
           )}
         </table>
       </div>
-      <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar empleado</button></div>
+      {!locked && <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar empleado</button></div>}
 
       {modal && <PayrollModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
     </div>
@@ -449,7 +469,7 @@ function PayrollModal({ entry, projectId, projectMonths, onClose, onSaved }) {
   const set = f => e => setForm(d=>({...d,[f]:e.target.value}));
 
   const handleSubmit = async(e)=>{ e.preventDefault(); setSaving(true);
-    try { if(isEdit) await budgetAPI.payrollUpdate(projectId,entry.id,form); else await budgetAPI.payrollAdd(projectId,form); onSaved(); } catch{} finally{setSaving(false);}
+    try { if(isEdit) await budgetAPI.payrollUpdate(projectId,entry.id,form); else await budgetAPI.payrollAdd(projectId,form); onSaved(); } catch(e) { alert(e.response?.data?.error||'Error al guardar'); } finally{setSaving(false);}
   };
 
   const prestLabels = [['pct_prima','Prima'],['pct_vacaciones','Vacaciones'],['pct_cesantias','Cesantías'],['pct_int_cesantias','Int. Cesantías'],['pct_arl','ARL'],['pct_pension','Pensión'],['pct_ccf','CCF'],['pct_icbf','ICBF'],['pct_sena','SENA'],['pct_salud','Salud']];
@@ -502,7 +522,7 @@ function PayrollModal({ entry, projectId, projectMonths, onClose, onSaved }) {
 }
 
 // ═══ CONTRACTORS TAB ═══
-function ContractorsTab({ projectId, projectMonths, onUpdate }) {
+function ContractorsTab({ projectId, projectMonths, onUpdate, locked = false }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -510,13 +530,14 @@ function ContractorsTab({ projectId, projectMonths, onUpdate }) {
   const load = useCallback(async()=>{try{const{data}=await budgetAPI.contractorsList(projectId);setItems(data.data);}catch{}finally{setLoading(false);}}, [projectId]);
   useEffect(()=>{load();},[load]);
 
-  const handleDelete = async(id)=>{if(!window.confirm('¿Eliminar?'))return; await budgetAPI.contractorsDelete(projectId,id); load(); onUpdate();};
+  const handleDelete = async(id)=>{if(!window.confirm('¿Eliminar?'))return; try { await budgetAPI.contractorsDelete(projectId,id); load(); onUpdate(); } catch(e) { alert(e.response?.data?.error||'Error al eliminar'); }};
   const TC = {mensual:'Mensual',por_horas:'Por Horas',por_productos:'Por Productos'};
 
   if(loading) return <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-brand-500"/></div>;
 
   return (
     <div>
+      {locked && <LockedNote/>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="bg-surface-50">
@@ -539,7 +560,7 @@ function ContractorsTab({ projectId, projectMonths, onUpdate }) {
                 <td className="px-3 py-2.5 text-center">{item.meses_vinculacion}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs font-semibold text-brand-700">{fm(item.costo_mensual)}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs font-bold text-brand-900">{fm(item.costo_total)}</td>
-                <td className="px-2 flex gap-1"><button onClick={()=>setModal(item)} className="w-6 h-6 rounded hover:bg-surface-100 flex items-center justify-center opacity-0 group-hover:opacity-100"><Edit2 className="w-3 h-3 text-surface-400"/></button><button onClick={()=>handleDelete(item.id)} className="w-6 h-6 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button></td>
+                <td className="px-2 flex gap-1">{!locked && <><button onClick={()=>setModal(item)} className="w-6 h-6 rounded hover:bg-surface-100 flex items-center justify-center opacity-0 group-hover:opacity-100"><Edit2 className="w-3 h-3 text-surface-400"/></button><button onClick={()=>handleDelete(item.id)} className="w-6 h-6 rounded hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100"><Trash2 className="w-3 h-3 text-red-400"/></button></>}</td>
               </tr>
             ))}
             {items.length===0 && <tr><td colSpan={8} className="text-center py-6 text-surface-400 text-sm">Sin personal por honorarios</td></tr>}
@@ -556,7 +577,7 @@ function ContractorsTab({ projectId, projectMonths, onUpdate }) {
           )}
         </table>
       </div>
-      <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar contratista</button></div>
+      {!locked && <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar contratista</button></div>}
 
       {modal && <ContractorModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
     </div>
@@ -575,7 +596,7 @@ function ContractorModal({ entry, projectId, projectMonths, onClose, onSaved }) 
   const set = f => e => setForm(d=>({...d,[f]:e.target.value}));
 
   const handleSubmit = async(e)=>{ e.preventDefault(); setSaving(true);
-    try { if(isEdit) await budgetAPI.contractorsUpdate(projectId,entry.id,form); else await budgetAPI.contractorsAdd(projectId,form); onSaved(); } catch{} finally{setSaving(false);}
+    try { if(isEdit) await budgetAPI.contractorsUpdate(projectId,entry.id,form); else await budgetAPI.contractorsAdd(projectId,form); onSaved(); } catch(e) { alert(e.response?.data?.error||'Error al guardar'); } finally{setSaving(false);}
   };
 
   return (
@@ -641,7 +662,7 @@ function ExpenseModal({ projectId, projectMonths, category, item, onSave, onClos
       if (isEdit) await budgetAPI.expensesUpdate(projectId, item.id, payload);
       else        await budgetAPI.expensesAdd(projectId, payload);
       onSave();
-    } catch { setErr('Error al guardar'); }
+    } catch (e) { setErr(lockedError(e) || e?.response?.data?.error || 'Error al guardar'); }
     finally   { setSaving(false); }
   };
 
@@ -766,7 +787,7 @@ function ExpenseModal({ projectId, projectMonths, category, item, onSave, onClos
 }
 
 // ═══ EXPENSES TAB ═══
-function ExpensesTab({ projectId, projectMonths, onUpdate }) {
+function ExpensesTab({ projectId, projectMonths, onUpdate, locked = false }) {
   const [items,   setItems]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal,   setModal]   = useState(null); // null | { category, item? }
@@ -779,9 +800,10 @@ function ExpensesTab({ projectId, projectMonths, onUpdate }) {
 
   const handleDelete = async (id, e) => {
     e.stopPropagation();
+    if (locked) return;
     if (!window.confirm('¿Eliminar este gasto?')) return;
-    await budgetAPI.expensesDelete(projectId, id);
-    load(); onUpdate();
+    try { await budgetAPI.expensesDelete(projectId, id); load(); onUpdate(); }
+    catch (err) { alert(err.response?.data?.error || 'Error al eliminar'); }
   };
 
   const handleSave = () => { setModal(null); load(); onUpdate(); };
@@ -790,6 +812,7 @@ function ExpensesTab({ projectId, projectMonths, onUpdate }) {
 
   return (
     <>
+      {locked && <LockedNote/>}
       <div className="space-y-3">
         {EXP_CATS.map(cat => {
           const catItems = items.filter(i => i.category === cat.key);
@@ -801,11 +824,13 @@ function ExpensesTab({ projectId, projectMonths, onUpdate }) {
                 <span className="flex items-center gap-2 text-sm font-semibold text-brand-900">{cat.icon} {cat.label}</span>
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-sm font-bold text-brand-700">{fm(catTotal)}</span>
-                  <button
-                    onClick={() => setModal({ category: cat.key })}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium rounded-lg transition-colors">
-                    <Plus className="w-3 h-3"/> Agregar
-                  </button>
+                  {!locked && (
+                    <button
+                      onClick={() => setModal({ category: cat.key })}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium rounded-lg transition-colors">
+                      <Plus className="w-3 h-3"/> Agregar
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -828,8 +853,8 @@ function ExpensesTab({ projectId, projectMonths, onUpdate }) {
                   <tbody>
                     {catItems.map(item => (
                       <tr key={item.id}
-                        className="group border-b border-surface-50 hover:bg-brand-50/30 cursor-pointer transition-colors"
-                        onClick={() => setModal({ category: cat.key, item })}>
+                        className={`group border-b border-surface-50 hover:bg-brand-50/30 transition-colors ${locked ? '' : 'cursor-pointer'}`}
+                        onClick={() => { if (!locked) setModal({ category: cat.key, item }); }}>
                         <td className="px-4 py-2.5 text-brand-900 text-sm">{item.label}</td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-surface-500">{item.cantidad}</td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-surface-600">{fm(item.valor_unitario)}</td>
@@ -841,9 +866,11 @@ function ExpensesTab({ projectId, projectMonths, onUpdate }) {
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-brand-600">{fm(item.valor_mensual)}</td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs font-semibold text-brand-900">{fm(item.valor_total)}</td>
                         <td className="px-2" onClick={e => handleDelete(item.id, e)}>
-                          <button className="w-7 h-7 rounded-lg hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Trash2 className="w-3.5 h-3.5 text-red-400"/>
-                          </button>
+                          {!locked && (
+                            <button className="w-7 h-7 rounded-lg hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Trash2 className="w-3.5 h-3.5 text-red-400"/>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -917,6 +944,357 @@ function MonthlyTab({ projectId }) {
   );
 }
 
+// ═══ LÍNEA BASE: modal genérico de acción (enviar / aprobar / rechazar) ═══
+function ActionModal({ title, description, label, placeholder, required = false, confirmLabel, tone = 'brand', icon: Icon, onConfirm, onClose }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const toneBtn = tone === 'red' ? 'bg-red-600 hover:bg-red-700' : tone === 'emerald' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700';
+  const submit = async () => {
+    if (required && !text.trim()) { setErr('Este campo es obligatorio'); return; }
+    setBusy(true); setErr('');
+    try { await onConfirm(text.trim()); }
+    catch (e) { setErr(e?.response?.data?.error || 'No se pudo completar la acción'); setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-slide-up" onClick={e=>e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-100">
+          <h3 className="text-sm font-bold text-brand-900 flex items-center gap-2">{Icon && <Icon className="w-4 h-4 text-brand-600"/>}{title}</h3>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center"><X className="w-4 h-4 text-surface-400"/></button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          {description && <p className="text-xs text-surface-500">{description}</p>}
+          <div>
+            <label className="block text-xs font-semibold text-brand-800 mb-1">{label}{required && ' *'}</label>
+            <textarea value={text} onChange={e=>setText(e.target.value)} rows={3} placeholder={placeholder} className="input-field text-sm w-full resize-none"/>
+          </div>
+          {err && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+        </div>
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-surface-100 bg-surface-50">
+          <button onClick={onClose} className="btn-ghost text-sm">Cancelar</button>
+          <button onClick={submit} disabled={busy} className={`flex items-center gap-2 px-4 py-2 text-white text-sm font-semibold rounded-lg disabled:opacity-60 ${toneBtn}`}>
+            {busy ? <Loader2 className="w-4 h-4 animate-spin"/> : null}{confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══ LÍNEA BASE: barra de estado ═══
+const STEP_LABEL = { gp: 'Gerente de Programa', dg: 'Director General' };
+
+function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions }) {
+  const [action, setAction] = useState(null); // 'submit' | 'approve' | 'reject'
+  const [busy, setBusy] = useState(false);
+
+  if (!info) return null;
+  const { state, pending_version_id, baseline_version, current_version, open_change, versions = [] } = info;
+  const pending = versions.find(v => v.id === pending_version_id) || versions.find(v => v.status === 'en_aprobacion') || null;
+  const step = pending?.approved_pm_at ? 'dg' : 'gp';
+  const canSubmit = perms.isGP || perms.isAdmin;
+  const canAdopt = perms.isCEO || perms.isAdmin;
+  const canDecide = perms.isAdmin || (step === 'gp' && perms.isPMO) || (step === 'dg' && perms.isCEO);
+
+  // Ejecuta la acción y notifica el éxito; el error se propaga para que quien llama lo muestre.
+  const run = async (fn, okMsg) => {
+    setBusy(true);
+    try { const r = await fn(); onChanged(r?.data?.message || okMsg, 'success'); }
+    finally { setBusy(false); }
+  };
+
+  const adopt = async () => {
+    if (!window.confirm('Se registrará el presupuesto actual como línea base APROBADA de forma retroactiva (sin pasar por la aprobación en dos pasos). A partir de ese momento el presupuesto queda bloqueado y los ajustes se hacen por Control de cambios.\n\n¿Desea continuar?')) return;
+    try { await run(() => budgetAPI.versionAdopt(projectId, ''), 'Presupuesto adoptado como línea base'); }
+    catch (e) { onChanged(e?.response?.data?.error || 'No se pudo adoptar la línea base', 'error'); }
+  };
+
+  const versionsBtn = (
+    <button onClick={onOpenVersions} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-brand-700 text-xs font-medium hover:bg-brand-50 border border-brand-200 transition-colors">
+      <History className="w-3.5 h-3.5"/> Versiones{versions.length ? ` (${versions.length})` : ''}
+    </button>
+  );
+
+  let body = null;
+  if (state === 'libre') {
+    body = (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-surface-50 border border-surface-200 rounded-xl">
+        <div className="flex items-center gap-2 text-sm text-surface-600">
+          <ClipboardCheck className="w-4 h-4 text-surface-400"/>
+          <span>Sin línea base aprobada. El presupuesto es editable.</span>
+          {open_change && <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">Control de cambios #{open_change.change_number} en curso</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          {!open_change && canSubmit && (
+            <button onClick={()=>setAction('submit')} disabled={busy} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 disabled:opacity-60 transition-colors">
+              <Send className="w-3.5 h-3.5"/> Enviar línea base a aprobación
+            </button>
+          )}
+          {!open_change && canAdopt && (
+            <button onClick={adopt} disabled={busy} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-surface-700 text-xs font-medium hover:bg-surface-100 border border-surface-300 disabled:opacity-60 transition-colors" title="Para proyectos en curso: registra el presupuesto actual como línea base aprobada retroactivamente">
+              <ClipboardCheck className="w-3.5 h-3.5"/> Adoptar como línea base
+            </button>
+          )}
+          {versionsBtn}
+        </div>
+      </div>
+    );
+  } else if (state === 'en_aprobacion') {
+    body = (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl">
+        <div className="flex items-start gap-2 text-sm text-amber-900">
+          <ClipboardCheck className="w-4 h-4 text-amber-600 mt-0.5"/>
+          <div>
+            <p className="font-semibold">Línea base V{pending?.version_number ?? '?'} en aprobación — pendiente: {STEP_LABEL[step]}</p>
+            <p className="text-xs text-amber-700">
+              Enviada por {pending?.requested_by_name || '—'} el {fdt(pending?.requested_at)}.
+              {pending?.approved_pm_at && <> Aprobada por {STEP_LABEL.gp} ({pending.approved_pm_name || '—'}) el {fdt(pending.approved_pm_at)}.</>}
+              {' '}El presupuesto está bloqueado mientras se decide.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {canDecide && pending && (
+            <>
+              <button onClick={()=>setAction('approve')} disabled={busy} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60 transition-colors">
+                <CheckCircle2 className="w-3.5 h-3.5"/> Aprobar
+              </button>
+              <button onClick={()=>setAction('reject')} disabled={busy} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-red-700 text-xs font-semibold hover:bg-red-50 border border-red-200 disabled:opacity-60 transition-colors">
+                <XCircle className="w-3.5 h-3.5"/> Rechazar
+              </button>
+            </>
+          )}
+          {versionsBtn}
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-xl">
+        <div className="flex items-start gap-2 text-sm text-blue-900">
+          <Lock className="w-4 h-4 text-blue-600 mt-0.5"/>
+          <div>
+            <p className="font-semibold">
+              Línea base V{baseline_version?.version_number ?? '?'} aprobada el {fd(baseline_version?.implemented_at)}.
+              {' '}Versión vigente: V{current_version?.version_number ?? baseline_version?.version_number ?? '?'}.
+            </p>
+            <p className="text-xs text-blue-700">
+              Los ajustes se hacen mediante Control de cambios (Ejecución → Cambios).
+              {open_change && <> Control de cambios #{open_change.change_number} en curso ({open_change.status}).</>}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">{versionsBtn}</div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {body}
+      {action === 'submit' && (
+        <ActionModal title="Enviar línea base a aprobación" icon={Send}
+          description="Se tomará una fotografía del presupuesto actual (ingresos, flujo, nómina, honorarios y gastos) como línea base. Mientras esté en aprobación el presupuesto queda bloqueado. Debe aprobarla primero el Gerente de Programa y luego el Director General."
+          label="Notas para los aprobadores" placeholder="Opcional" confirmLabel="Enviar a aprobación"
+          onClose={()=>setAction(null)}
+          onConfirm={async (notes) => { await run(() => budgetAPI.versionSubmit(projectId, notes), 'Línea base enviada a aprobación'); setAction(null); }}/>
+      )}
+      {action === 'approve' && pending && (
+        <ActionModal title={`Aprobar línea base V${pending.version_number}`} icon={CheckCircle2} tone="emerald"
+          description={step === 'gp' ? 'Registra la aprobación del Gerente de Programa. Quedará pendiente la del Director General.' : 'Registra la aprobación del Director General. La línea base quedará aprobada y el presupuesto bloqueado.'}
+          label="Comentario" placeholder="Opcional" confirmLabel="Aprobar"
+          onClose={()=>setAction(null)}
+          onConfirm={async (comment) => { await run(() => budgetAPI.versionApprove(projectId, pending.id, comment), 'Aprobación registrada'); setAction(null); }}/>
+      )}
+      {action === 'reject' && pending && (
+        <ActionModal title={`Rechazar línea base V${pending.version_number}`} icon={XCircle} tone="red"
+          description="La versión quedará rechazada y el presupuesto volverá a ser editable para corregirlo y enviarlo de nuevo."
+          label="Motivo del rechazo" placeholder="Explique qué debe corregirse" required confirmLabel="Rechazar"
+          onClose={()=>setAction(null)}
+          onConfirm={async (reason) => { await run(() => budgetAPI.versionReject(projectId, pending.id, reason), 'Línea base rechazada'); setAction(null); }}/>
+      )}
+    </>
+  );
+}
+
+// ═══ LÍNEA BASE: modal de versiones y comparación ═══
+const FUENTE_LABEL = { income:'Ingresos', income_schedule:'Flujo de ingresos', payroll:'Nómina', contractors:'Honorarios', expenses:'Gastos' };
+const INCOME_FUENTES = new Set(['income', 'income_schedule']);
+const ACTION_LABEL = { agregar:'Agregar', modificar:'Modificar', retirar:'Retirar' };
+const ACTION_CLS = { agregar:'bg-emerald-100 text-emerald-700', modificar:'bg-blue-100 text-blue-700', retirar:'bg-red-100 text-red-700' };
+const STATUS_CLS = { aprobada:'bg-emerald-100 text-emerald-700', en_aprobacion:'bg-amber-100 text-amber-700', rechazada:'bg-red-100 text-red-700' };
+const STATUS_LABEL = { aprobada:'Aprobada', en_aprobacion:'En aprobación', rechazada:'Rechazada' };
+
+// Color del delta: en egresos, más es rojo; en ingresos (y margen), más es verde.
+function deltaCls(delta, isIncome) {
+  const d = parseFloat(delta) || 0;
+  if (Math.abs(d) < 1) return 'text-surface-400';
+  const good = isIncome ? d > 0 : d < 0;
+  return good ? 'text-emerald-600' : 'text-red-600';
+}
+const fmDelta = d => { const v = parseFloat(d) || 0; return (v > 0 ? '+' : '') + fm(v); };
+
+function VersionsModal({ projectId, info, onClose }) {
+  const versions = [...(info?.versions || [])].sort((a, b) => b.version_number - a.version_number);
+  const [cmp, setCmp] = useState(null);      // { title, data }
+  const [cmpLoading, setCmpLoading] = useState(false);
+  const [cmpErr, setCmpErr] = useState('');
+
+  const prevApproved = v => versions.filter(x => x.status === 'aprobada' && x.version_number < v.version_number).sort((a, b) => b.version_number - a.version_number)[0] || null;
+
+  const compare = async (fromId, toId, title) => {
+    setCmpLoading(true); setCmpErr('');
+    try { const r = await budgetAPI.versionCompare(projectId, fromId, toId); setCmp({ title, data: r.data.data }); }
+    catch (e) { setCmpErr(e?.response?.data?.error || 'No se pudo cargar la comparación'); }
+    finally { setCmpLoading(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl mx-4 max-h-[90vh] flex flex-col overflow-hidden animate-slide-up" onClick={e=>e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-100">
+          <div className="flex items-center gap-2">
+            {cmp && <button onClick={()=>setCmp(null)} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center" title="Volver a la lista"><ArrowLeft className="w-4 h-4 text-surface-500"/></button>}
+            <h3 className="text-sm font-bold text-brand-900 flex items-center gap-2">
+              {cmp ? <><GitCompare className="w-4 h-4 text-brand-600"/> {cmp.title}</> : <><History className="w-4 h-4 text-brand-600"/> Versiones del presupuesto</>}
+            </h3>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center"><X className="w-4 h-4 text-surface-400"/></button>
+        </div>
+
+        <div className="overflow-auto p-5">
+          {cmpLoading && <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-brand-500"/></div>}
+          {cmpErr && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-3">{cmpErr}</p>}
+
+          {!cmpLoading && !cmp && (
+            versions.length === 0 ? (
+              <p className="text-sm text-surface-400 text-center py-8">Aún no hay versiones registradas.</p>
+            ) : (
+              <table className="w-full text-xs">
+                <thead><tr className="bg-surface-50 text-[10px] font-semibold text-surface-400 uppercase">
+                  <th className="px-3 py-2 text-left">Versión</th>
+                  <th className="px-3 py-2 text-left">Tipo</th>
+                  <th className="px-3 py-2 text-left">Estado</th>
+                  <th className="px-3 py-2 text-left">Cambio</th>
+                  <th className="px-3 py-2 text-right">Ingresos</th>
+                  <th className="px-3 py-2 text-right">Egresos</th>
+                  <th className="px-3 py-2 text-right">Margen</th>
+                  <th className="px-3 py-2 text-left">Solicitó</th>
+                  <th className="px-3 py-2 text-left">Aprobó GP</th>
+                  <th className="px-3 py-2 text-left">Aprobó DG</th>
+                  <th className="px-3 py-2 text-left">Fecha</th>
+                  <th className="px-3 py-2"></th>
+                </tr></thead>
+                <tbody>
+                  {versions.map(v => {
+                    const prev = prevApproved(v);
+                    const isCurrent = info?.current_version?.id === v.id;
+                    const isBaseline = info?.baseline_version?.id === v.id;
+                    return (
+                      <tr key={v.id} className="border-b border-surface-50 hover:bg-surface-50/60 align-top">
+                        <td className="px-3 py-2 font-mono font-bold text-brand-900">
+                          V{v.version_number}
+                          {isBaseline && <span className="ml-1 text-[9px] px-1 rounded bg-blue-100 text-blue-700 font-sans font-medium">Línea base</span>}
+                          {isCurrent && <span className="ml-1 text-[9px] px-1 rounded bg-brand-100 text-brand-700 font-sans font-medium">Vigente</span>}
+                        </td>
+                        <td className="px-3 py-2 text-surface-600">{v.kind === 'linea_base' ? 'Línea base' : 'Control de cambios'}</td>
+                        <td className="px-3 py-2">
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${STATUS_CLS[v.status] || 'bg-surface-100 text-surface-500'}`}>{STATUS_LABEL[v.status] || v.status}</span>
+                          {v.status === 'rechazada' && v.rejection_reason && <p className="text-[10px] text-red-600 mt-1 max-w-[160px]" title={v.rejection_reason}>{v.rejected_by_name ? `${v.rejected_by_name}: ` : ''}{v.rejection_reason}</p>}
+                        </td>
+                        <td className="px-3 py-2 text-surface-600">{v.change_number ? <span title={v.change_title || ''}>#{v.change_number}{v.change_title ? ` · ${v.change_title}` : ''}</span> : '—'}</td>
+                        <td className="px-3 py-2 text-right font-mono text-emerald-700">{fm(v.total_ingresos)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-red-700">{fm(v.total_egresos)}</td>
+                        <td className={`px-3 py-2 text-right font-mono font-semibold ${(parseFloat(v.margen)||0) >= 0 ? 'text-blue-700' : 'text-red-700'}`}>{fm(v.margen)}</td>
+                        <td className="px-3 py-2 text-surface-600">{v.requested_by_name || '—'}<br/><span className="text-[10px] text-surface-400">{fdt(v.requested_at)}</span></td>
+                        <td className="px-3 py-2 text-surface-600">{v.approved_pm_name ? <>{v.approved_pm_name}<br/><span className="text-[10px] text-surface-400">{fdt(v.approved_pm_at)}</span></> : '—'}</td>
+                        <td className="px-3 py-2 text-surface-600">{v.approved_dg_name ? <>{v.approved_dg_name}<br/><span className="text-[10px] text-surface-400">{fdt(v.approved_dg_at)}</span></> : '—'}</td>
+                        <td className="px-3 py-2 text-surface-600 whitespace-nowrap">{fd(v.implemented_at || v.rejected_at || v.requested_at)}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <div className="flex flex-col gap-1">
+                            <button disabled={!prev} onClick={()=>compare(prev.id, v.id, `V${prev.version_number} → V${v.version_number}`)}
+                              className="text-[10px] px-2 py-0.5 rounded border border-surface-200 text-surface-600 hover:bg-surface-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={prev ? `Diferencias entre V${prev.version_number} y V${v.version_number}` : 'No hay una versión aprobada anterior'}>Comparar con anterior</button>
+                            <button onClick={()=>compare(v.id, 'live', `V${v.version_number} → Presupuesto actual`)}
+                              className="text-[10px] px-2 py-0.5 rounded border border-brand-200 text-brand-700 hover:bg-brand-50">Comparar con actual</button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )
+          )}
+
+          {!cmpLoading && cmp && <CompareView data={cmp.data}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CompareView({ data }) {
+  if (!data) return null;
+  const { from, to, changes = [], totals_before = {}, totals_after = {}, delta = {} } = data;
+  const rows = [
+    { key:'ingresos', label:'Ingresos', income:true },
+    { key:'egresos', label:'Egresos', income:false },
+    { key:'margen', label:'Margen', income:true },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        {rows.map(r => (
+          <div key={r.key} className="p-3 rounded-lg border border-surface-100 bg-surface-50">
+            <p className="text-[10px] font-semibold uppercase text-surface-500 mb-1">{r.label}</p>
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="text-surface-500" title={from?.label}>{fm(totals_before[r.key])}</span>
+              <span className="text-surface-300">→</span>
+              <span className="font-semibold text-brand-900" title={to?.label}>{fm(totals_after[r.key])}</span>
+            </div>
+            <p className={`text-sm font-mono font-bold mt-1 ${deltaCls(delta[r.key], r.income)}`}>{fmDelta(delta[r.key])}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-surface-500">Antes: <b>{from?.label}</b> · Después: <b>{to?.label}</b> · {changes.length} {changes.length === 1 ? 'diferencia' : 'diferencias'}</p>
+      {changes.length === 0 ? (
+        <p className="text-sm text-surface-400 text-center py-6 bg-surface-50 rounded-xl border border-dashed border-surface-200">No hay diferencias entre las dos versiones.</p>
+      ) : (
+        <table className="w-full text-xs">
+          <thead><tr className="bg-surface-50 text-[10px] font-semibold text-surface-400 uppercase">
+            <th className="px-3 py-2 text-left">Fuente</th>
+            <th className="px-3 py-2 text-left">Ítem</th>
+            <th className="px-3 py-2 text-left">Acción</th>
+            <th className="px-3 py-2 text-right">Antes</th>
+            <th className="px-3 py-2 text-right">Después</th>
+            <th className="px-3 py-2 text-right">Diferencia</th>
+          </tr></thead>
+          <tbody>
+            {changes.map((c, i) => {
+              const isIncome = INCOME_FUENTES.has(c.fuente);
+              return (
+                <tr key={`${c.fuente}-${c.item_id}-${i}`} className="border-b border-surface-50">
+                  <td className="px-3 py-2 text-surface-600">{FUENTE_LABEL[c.fuente] || c.fuente}</td>
+                  <td className="px-3 py-2 text-brand-900">
+                    {c.label || `#${c.item_id}`}
+                    {c.action === 'modificar' && c.fields?.length > 0 && <p className="text-[10px] text-surface-400">Campos: {c.fields.join(', ')}</p>}
+                  </td>
+                  <td className="px-3 py-2"><span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${ACTION_CLS[c.action] || ''}`}>{ACTION_LABEL[c.action] || c.action}</span></td>
+                  <td className="px-3 py-2 text-right font-mono text-surface-500">{fm(c.before)}</td>
+                  <td className="px-3 py-2 text-right font-mono text-surface-800">{fm(c.after)}</td>
+                  <td className={`px-3 py-2 text-right font-mono font-semibold ${deltaCls(c.delta, isIncome)}`}>{fmDelta(c.delta)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // ═══ MAIN PANEL ═══
 export default function BudgetPanel({ projectId, perms = {} }) {
   const [summary, setSummary] = useState(null);
@@ -924,9 +1302,16 @@ export default function BudgetPanel({ projectId, perms = {} }) {
   const [subTab, setSubTab] = useState('resultado');
   const [initializing, setInitializing] = useState(false);
   const [toast, setToast] = useState(null);
+  const [versionsInfo, setVersionsInfo] = useState(null);
+  const [showVersions, setShowVersions] = useState(false);
 
-  const load = useCallback(async()=>{try{const{data}=await budgetAPI.summary(projectId);setSummary(data.data);}catch{}finally{setLoading(false);}}, [projectId]);
+  const loadVersions = useCallback(async()=>{try{const{data}=await budgetAPI.versions(projectId);setVersionsInfo(data.data||null);}catch{setVersionsInfo(null);}}, [projectId]);
+  const load = useCallback(async()=>{try{const{data}=await budgetAPI.summary(projectId);setSummary(data.data);}catch{}finally{setLoading(false);} loadVersions();}, [projectId, loadVersions]);
   useEffect(()=>{load();},[load]);
+
+  const notify = (msg, type='success') => { setToast({msg, type}); setTimeout(()=>setToast(null), type==='error'?4500:3500); };
+  const budgetState = versionsInfo?.state || 'libre';
+  const locked = budgetState !== 'libre';
 
   const handleInit = async()=>{setInitializing(true);try{await budgetAPI.init(projectId);await budgetAPI.pucInit(projectId).catch(()=>{});await budgetAPI.deductionsInit(projectId).catch(()=>{});setToast({msg:'Presupuesto inicializado',type:'success'});setTimeout(()=>setToast(null),3000);load();}catch{}finally{setInitializing(false);}};
 
@@ -973,6 +1358,12 @@ export default function BudgetPanel({ projectId, perms = {} }) {
         <div className="p-3 bg-surface-50 rounded-lg border border-surface-100"><p className="text-[10px] text-surface-500 font-semibold uppercase mb-0.5">Plazo</p><p className="text-lg font-display font-bold text-brand-900">{pm} meses</p></div>
       </div>
 
+      {/* Línea base: estado y acciones */}
+      <BaselineBar projectId={projectId} info={versionsInfo} perms={perms}
+        onChanged={(msg, type) => { notify(msg, type); if (type !== 'error') { load(); } }}
+        onOpenVersions={() => setShowVersions(true)} />
+      {showVersions && <VersionsModal projectId={projectId} info={versionsInfo} onClose={() => setShowVersions(false)} />}
+
       {/* Sub-tabs */}
       <div className="flex gap-1 border-b border-surface-100 overflow-x-auto">
         {SUB_TABS.map(t=>{const I=t.icon;return(
@@ -983,10 +1374,10 @@ export default function BudgetPanel({ projectId, perms = {} }) {
       {/* Tab content */}
       <div>
         {subTab==='resultado' && <FinancialSummaryTab projectId={projectId} perms={perms}/>}
-        {subTab==='ingresos' && <IncomeTab projectId={projectId} onUpdate={load}/>}
-        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} onUpdate={load}/>}
-        {subTab==='contractors' && <ContractorsTab projectId={projectId} projectMonths={pm} onUpdate={load}/>}
-        {subTab==='expenses' && <ExpensesTab projectId={projectId} projectMonths={pm} onUpdate={load}/>}
+        {subTab==='ingresos' && <IncomeTab projectId={projectId} onUpdate={load} locked={locked}/>}
+        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
+        {subTab==='contractors' && <ContractorsTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
+        {subTab==='expenses' && <ExpensesTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
         {subTab==='puc' && <PUCTab projectId={projectId} perms={perms}/>}
         {subTab==='monthly' && <MonthlyTab projectId={projectId}/>}
       </div>

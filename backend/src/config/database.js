@@ -33,6 +33,10 @@ const pool = mysql.createPool({
   } : {}),
 });
 
+// NOW()/CURRENT_TIMESTAMP en UTC en toda sesión, igual que el cliente (timezone '+00:00'). En producción el
+// servidor ya corre en UTC; en desarrollo (Windows, hora de Bogotá) sin esto las horas se mostraban 5 h antes.
+pool.on('connection', conn => conn.query("SET time_zone = '+00:00'"));
+
 // Test connection on startup
 pool.getConnection()
   .then(conn => { console.log('✅ Database connected'); conn.release(); })

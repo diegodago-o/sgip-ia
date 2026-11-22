@@ -219,6 +219,7 @@ app.use('/api/ai', aiLimiter, aiRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/exports', exportLimiter, exportRoutes);
 app.use('/api/budget', budgetTrackingRoutes);
+app.use('/api/budget', require('./routes/budgetVersions'));
 app.use('/api/ai-populate', aiLimiter, aiPopulateRoutes);
 app.use('/api/committee', committeeRoutes);
 app.use('/api/committee/:projectId/commitments', committeeCommitmentsRoutes);
@@ -380,6 +381,56 @@ async function runMigrations() {
     'ALTER TABLE projects ADD COLUMN correspondence_sender_name VARCHAR(255) NULL DEFAULT NULL');
   await run('projects.correspondence_logo',
     'ALTER TABLE projects ADD COLUMN correspondence_logo MEDIUMTEXT NULL DEFAULT NULL');
+
+  // ── Línea base y versiones del presupuesto ────────────────────────
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS budget_versions (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      project_id INT NOT NULL,
+      version_number INT NOT NULL,
+      kind ENUM('linea_base','control_cambios') NOT NULL,
+      status ENUM('borrador','en_aprobacion','aprobada','rechazada') NOT NULL DEFAULT 'en_aprobacion',
+      change_order_id INT NULL,
+      snapshot LONGTEXT NOT NULL,
+      total_ingresos DECIMAL(18,2) NOT NULL DEFAULT 0,
+      total_egresos DECIMAL(18,2) NOT NULL DEFAULT 0,
+      margen DECIMAL(18,2) NOT NULL DEFAULT 0,
+      requested_by INT NULL, requested_at DATETIME NULL,
+      approved_pm_by INT NULL, approved_pm_at DATETIME NULL,
+      approved_dg_by INT NULL, approved_dg_at DATETIME NULL,
+      rejected_by INT NULL, rejected_at DATETIME NULL, rejection_reason TEXT NULL,
+      implemented_at DATETIME NULL,
+      notes TEXT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_project (project_id, version_number),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS budget_change_items (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      change_order_id INT NOT NULL,
+      fuente ENUM('income','income_schedule','payroll','contractors','expenses') NOT NULL,
+      item_id INT NULL,
+      action ENUM('agregar','modificar','retirar') NOT NULL,
+      label VARCHAR(500) NULL,
+      values_json TEXT NULL,
+      before_json TEXT NULL,
+      after_json TEXT NULL,
+      before_total DECIMAL(18,2) NOT NULL DEFAULT 0,
+      after_total DECIMAL(18,2) NOT NULL DEFAULT 0,
+      delta DECIMAL(18,2) NOT NULL DEFAULT 0,
+      applied_id INT NULL,
+      INDEX idx_change (change_order_id),
+      FOREIGN KEY (change_order_id) REFERENCES change_orders(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await run('change_orders.scope', "ALTER TABLE change_orders ADD COLUMN scope ENUM('interno','contractual') NOT NULL DEFAULT 'contractual' AFTER change_type");
+  await run('change_orders.budget_delta', 'ALTER TABLE change_orders ADD COLUMN budget_delta DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER impact_days');
+  await run('change_orders.approved_pm', 'ALTER TABLE change_orders ADD COLUMN approved_pm_by INT NULL, ADD COLUMN approved_pm_at DATETIME NULL');
+  await run('change_orders.approved_dg', 'ALTER TABLE change_orders ADD COLUMN approved_dg_by INT NULL, ADD COLUMN approved_dg_at DATETIME NULL');
+  await run('change_orders.rejected', 'ALTER TABLE change_orders ADD COLUMN rejected_by INT NULL, ADD COLUMN rejected_at DATETIME NULL, ADD COLUMN rejection_reason TEXT NULL');
+  await run('change_orders.budget_version_id', 'ALTER TABLE change_orders ADD COLUMN budget_version_id INT NULL');
 
   // ── Honorarios: contratistas sin ARL (valor neto) ─────────────────
   await run('budget_contractors.arl_nivel NA',

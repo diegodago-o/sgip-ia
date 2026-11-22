@@ -14,7 +14,7 @@ const SSO_PROVIDER_LABEL = {
 const ROLE_INFO = {
   admin:            { label: 'Administrador',       color: 'bg-red-100 text-red-700', desc: 'Acceso total al sistema' },
   gerente_proyecto: { label: 'Gerente de Proyecto',  color: 'bg-blue-100 text-blue-700', desc: 'Gestiona proyectos asignados' },
-  director_pmo:     { label: 'Director PMO',         color: 'bg-purple-100 text-purple-700', desc: 'Lectura de todos los proyectos' },
+  director_pmo:     { label: 'Gerente de Programa',  color: 'bg-purple-100 text-purple-700', desc: 'Lectura de todos los proyectos; aprueba línea base y cambios (1.er paso)' },
   ceo:              { label: 'Dirección General',     color: 'bg-amber-100 text-amber-700', desc: 'Consulta ejecutiva' },
   apoyo:            { label: 'Apoyo / Seguimiento',   color: 'bg-emerald-100 text-emerald-700', desc: 'Apoyo en proyectos asignados' },
 };

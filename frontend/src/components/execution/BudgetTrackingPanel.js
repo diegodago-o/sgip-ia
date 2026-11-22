@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { budgetAPI } from '../../services/api';
 import {
   Loader2, ChevronDown, ChevronRight, Save, AlertTriangle,
-  TrendingUp, TrendingDown, CheckCircle2, X, BarChart3, ArrowLeft, Plus, Trash2, Download,
+  TrendingUp, TrendingDown, CheckCircle2, X, BarChart3, ArrowLeft, Plus, Trash2, Download, Lock, Info,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
@@ -59,6 +59,11 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
   const months = overview.data || overview.months || [];
   const totals = overview.totals || { planeado: 0, ejecutado: 0, desviacion: 0, desviacion_pct: 0 };
   const project_months = overview.project_months || months.length || 12;
+  const baseline = overview.baseline || null;
+  const currentVersion = overview.current_version || null;
+  const hasBase = !!baseline;
+  const planLabel = hasBase ? 'Vigente' : 'Planeado';
+  const pct = v => (v == null ? '' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
 
   // If a month is selected, show detail
   if (selectedMonth !== null) {
@@ -75,16 +80,46 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
     return parseFloat(v) || 0;
   };
 
-  const chartData = months.map(m => ({ name: m.label, Planeado: getVal(m, 'planeado'), Ejecutado: getVal(m, 'ejecutado') }));
+  const chartData = months.map(m => ({
+    name: m.label,
+    ...(hasBase ? { 'Línea base': getVal(m, 'planeado_base') } : {}),
+    [planLabel]: getVal(m, 'planeado'),
+    Ejecutado: getVal(m, 'ejecutado'),
+  }));
+
+  const desvBase = totals.desviacion_base ?? null;
+  const desvBasePct = totals.desviacion_base_pct ?? null;
 
   return (
     <div className="space-y-4">
       {toast && <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium animate-slide-up ${toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'}`}>{toast.msg}</div>}
 
+      {/* Línea base / versión vigente */}
+      {hasBase ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 font-medium">
+            <Lock className="w-3 h-3" /> Línea base V{baseline.version_number}
+            {currentVersion && <> · Vigente V{currentVersion.version_number}</>}
+          </span>
+          <span className="text-surface-400">
+            Línea base aprobada el {new Date(baseline.implemented_at).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}.
+            {currentVersion && currentVersion.id !== baseline.id && <> Versión vigente actualizada el {new Date(currentVersion.implemented_at).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })} por control de cambios.</>}
+          </span>
+        </div>
+      ) : (
+        <p className="text-xs text-surface-400 flex items-center gap-1.5"><Info className="w-3.5 h-3.5" /> Sin línea base aprobada: la comparación es contra el presupuesto actual.</p>
+      )}
+
       {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className={`grid grid-cols-2 gap-3 ${hasBase ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-4'}`}>
+        {hasBase && (
+          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <p className="text-[10px] text-slate-600 font-semibold uppercase">Línea base</p>
+            <p className="text-lg font-display font-bold text-slate-700">{fm(totals.planeado_base)}</p>
+          </div>
+        )}
         <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-          <p className="text-[10px] text-blue-600 font-semibold uppercase">Total Planeado</p>
+          <p className="text-[10px] text-blue-600 font-semibold uppercase">{hasBase ? 'Vigente' : 'Total Planeado'}</p>
           <p className="text-lg font-display font-bold text-blue-700">{fm(totals.planeado)}</p>
         </div>
         <div className="p-3 bg-purple-50 rounded-lg border border-purple-100">
@@ -93,11 +128,18 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
         </div>
         <div className={`p-3 rounded-lg border ${devBg(totals.desviacion)} ${totals.desviacion > 0 ? 'border-red-200' : totals.desviacion < 0 ? 'border-emerald-200' : 'border-surface-100'}`}>
           <p className={`text-[10px] font-semibold uppercase ${devColor(totals.desviacion)}`}>
-            {totals.desviacion > 0 ? 'Sobrecosto' : totals.desviacion < 0 ? 'Ahorro + ¨Pend ejecución' : 'Desviación'}
+            {hasBase ? 'Desv. vs vigente' : totals.desviacion > 0 ? 'Sobrecosto' : totals.desviacion < 0 ? 'Ahorro + Pend. ejecución' : 'Desviación'}
           </p>
           <p className={`text-lg font-display font-bold ${devColor(totals.desviacion)}`}>{fm(totals.desviacion)}</p>
-          {totals.desviacion_pct !== 0 && <p className={`text-[10px] ${devColor(totals.desviacion)}`}>{totals.desviacion_pct > 0 ? '+' : ''}{totals.desviacion_pct.toFixed(1)}%</p>}
+          {totals.desviacion_pct !== 0 && <p className={`text-[10px] ${devColor(totals.desviacion)}`}>{pct(totals.desviacion_pct)}</p>}
         </div>
+        {hasBase && (
+          <div className={`p-3 rounded-lg border ${devBg(desvBase)} ${desvBase > 0 ? 'border-red-200' : desvBase < 0 ? 'border-emerald-200' : 'border-surface-100'}`}>
+            <p className={`text-[10px] font-semibold uppercase ${devColor(desvBase)}`}>Desv. vs línea base</p>
+            <p className={`text-lg font-display font-bold ${devColor(desvBase)}`}>{fm(desvBase)}</p>
+            {desvBasePct != null && desvBasePct !== 0 && <p className={`text-[10px] ${devColor(desvBase)}`}>{pct(desvBasePct)}</p>}
+          </div>
+        )}
         <div className="p-3 bg-surface-50 rounded-lg border border-surface-100">
           <p className="text-[10px] text-surface-500 font-semibold uppercase">Progreso</p>
           <p className="text-lg font-display font-bold text-brand-900">{months.filter(m => m.tiene_datos).length}/{project_months} meses</p>
@@ -129,7 +171,8 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
               <YAxis tick={{ fontSize: 10 }} tickFormatter={fmShort} />
               <Tooltip formatter={v => fm(v)} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="Planeado" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              {hasBase && <Bar dataKey="Línea base" fill="#94a3b8" radius={[4, 4, 0, 0]} />}
+              <Bar dataKey={planLabel} fill="#3b82f6" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Ejecutado" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -137,55 +180,94 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
       )}
 
       {viewMode === 'table' && (
-        <div className="bg-white rounded-xl border border-surface-100 overflow-hidden">
-          <div className="grid grid-cols-12 text-[10px] font-semibold uppercase text-surface-500 bg-surface-50 border-b">
-            <div className="col-span-2 px-3 py-2">Mes</div>
-            <div className="col-span-2 px-2 py-2 text-right">Planeado</div>
-            <div className="col-span-2 px-2 py-2 text-right">Ejecutado</div>
-            <div className="col-span-2 px-2 py-2 text-right">Desviación</div>
-            <div className="col-span-2 px-2 py-2 text-right">Acumulado</div>
-            <div className="col-span-2 px-2 py-2 text-center">Avance</div>
-          </div>
-          {months.map(m => (
-            <div key={m.mes} onClick={() => setSelectedMonth(m.mes)}
-              className="grid grid-cols-12 items-center border-b border-surface-50 text-sm cursor-pointer hover:bg-brand-50/50 transition-colors group">
-              <div className="col-span-2 px-3 py-2.5 flex items-center gap-2">
-                <ChevronRight className="w-3 h-3 text-surface-300 group-hover:text-brand-500 transition-colors" />
-                <span className="font-medium text-brand-800">{m.label}</span>
-              </div>
-              <div className="col-span-2 px-2 py-2.5 text-right text-blue-600 font-mono text-xs">{fm(getVal(m, 'planeado'))}</div>
-              <div className="col-span-2 px-2 py-2.5 text-right font-mono text-xs">
-                {m.tiene_datos ? <span className="text-purple-600">{fm(getVal(m, 'ejecutado'))}</span> : <span className="text-surface-300 italic">Sin datos</span>}
-              </div>
-              <div className={`col-span-2 px-2 py-2.5 text-right font-mono text-xs flex items-center justify-end gap-1 ${devColor(getVal(m, 'desviacion'))}`}>
-                {m.tiene_datos ? <>{getVal(m, 'desviacion') > 0 ? <TrendingUp className="w-3 h-3" /> : getVal(m, 'desviacion') < 0 ? <TrendingDown className="w-3 h-3" /> : null}{fm(getVal(m, 'desviacion'))}</> : '—'}
-              </div>
-              <div className={`col-span-2 px-2 py-2.5 text-right font-mono text-xs ${devColor(m.acum_desviacion)}`}>
-                {m.tiene_datos ? fm(m.acum_desviacion) : '—'}
-              </div>
-              <div className="col-span-2 px-2 py-2.5 text-center">
-                {m.tiene_datos ? (
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                    Math.abs(getVal(m, 'desviacion')) < getVal(m, 'planeado') * 0.05 ? 'bg-emerald-100 text-emerald-700' :
-                    getVal(m, 'desviacion') > 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
-                  }`}>
-                    {m.items_diligenciados}/{m.items_total} ítems
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-surface-300">Pendiente</span>
+        <div className="bg-white rounded-xl border border-surface-100 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-[10px] font-semibold uppercase text-surface-500 bg-surface-50 border-b">
+                <th className="px-3 py-2 text-left">Mes</th>
+                {hasBase && <th className="px-2 py-2 text-right text-slate-500">Línea base</th>}
+                <th className="px-2 py-2 text-right">{planLabel}</th>
+                <th className="px-2 py-2 text-right">Ejecutado</th>
+                <th className="px-2 py-2 text-right">{hasBase ? 'Desv. vigente' : 'Desviación'}</th>
+                {hasBase && <th className="px-2 py-2 text-right">Desv. línea base</th>}
+                <th className="px-2 py-2 text-right">Acumulado</th>
+                <th className="px-2 py-2 text-center">Avance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {months.map(m => {
+                const dv = getVal(m, 'desviacion');
+                const db = m.desviacion_base == null ? null : getVal(m, 'desviacion_base');
+                return (
+                  <tr key={m.mes} onClick={() => setSelectedMonth(m.mes)}
+                    className="border-b border-surface-50 cursor-pointer hover:bg-brand-50/50 transition-colors group">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3 text-surface-300 group-hover:text-brand-500 transition-colors" />
+                        <span className="font-medium text-brand-800 whitespace-nowrap">{m.label}</span>
+                      </div>
+                    </td>
+                    {hasBase && <td className="px-2 py-2.5 text-right text-slate-500 font-mono text-xs">{fm(getVal(m, 'planeado_base'))}</td>}
+                    <td className="px-2 py-2.5 text-right text-blue-600 font-mono text-xs">{fm(getVal(m, 'planeado'))}</td>
+                    <td className="px-2 py-2.5 text-right font-mono text-xs">
+                      {m.tiene_datos ? <span className="text-purple-600">{fm(getVal(m, 'ejecutado'))}</span> : <span className="text-surface-300 italic">Sin datos</span>}
+                    </td>
+                    <td className={`px-2 py-2.5 text-right font-mono text-xs ${devColor(dv)}`}>
+                      {m.tiene_datos ? (
+                        <span className="inline-flex items-center justify-end gap-1">
+                          {dv > 0 ? <TrendingUp className="w-3 h-3" /> : dv < 0 ? <TrendingDown className="w-3 h-3" /> : null}{fm(dv)}
+                        </span>
+                      ) : '—'}
+                    </td>
+                    {hasBase && (
+                      <td className={`px-2 py-2.5 text-right font-mono text-xs ${devColor(db)}`}>
+                        {m.tiene_datos && db != null ? (
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {db > 0 ? <TrendingUp className="w-3 h-3" /> : db < 0 ? <TrendingDown className="w-3 h-3" /> : null}{fm(db)}
+                          </span>
+                        ) : '—'}
+                      </td>
+                    )}
+                    <td className={`px-2 py-2.5 text-right font-mono text-xs ${devColor(m.acum_desviacion)}`}>
+                      {m.tiene_datos ? fm(m.acum_desviacion) : '—'}
+                    </td>
+                    <td className="px-2 py-2.5 text-center">
+                      {m.tiene_datos ? (
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${
+                          Math.abs(dv) < getVal(m, 'planeado') * 0.05 ? 'bg-emerald-100 text-emerald-700' :
+                          dv > 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {m.items_diligenciados}/{m.items_total} ítems
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-surface-300">Pendiente</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-surface-100 font-bold border-t-2 border-surface-200">
+                <td className="px-3 py-3 text-brand-800 text-sm">TOTAL</td>
+                {hasBase && <td className="px-2 py-3 text-right text-slate-600 font-mono text-xs">{fm(totals.planeado_base)}</td>}
+                <td className="px-2 py-3 text-right text-blue-700 font-mono text-xs">{fm(totals.planeado)}</td>
+                <td className="px-2 py-3 text-right text-purple-700 font-mono text-xs">{fm(totals.ejecutado)}</td>
+                <td className={`px-2 py-3 text-right font-mono text-xs ${devColor(totals.desviacion)}`}>
+                  {fm(totals.desviacion)}
+                  <span className="block text-[10px] font-medium">{pct(totals.desviacion_pct)}</span>
+                </td>
+                {hasBase && (
+                  <td className={`px-2 py-3 text-right font-mono text-xs ${devColor(desvBase)}`}>
+                    {fm(desvBase)}
+                    {desvBasePct != null && <span className="block text-[10px] font-medium">{pct(desvBasePct)}</span>}
+                  </td>
                 )}
-              </div>
-            </div>
-          ))}
-          {/* Totals */}
-          <div className="grid grid-cols-12 items-center bg-surface-100 font-bold border-t-2 border-surface-200">
-            <div className="col-span-2 px-3 py-3 text-brand-800 text-sm">TOTAL</div>
-            <div className="col-span-2 px-2 py-3 text-right text-blue-700 font-mono text-xs">{fm(totals.planeado)}</div>
-            <div className="col-span-2 px-2 py-3 text-right text-purple-700 font-mono text-xs">{fm(totals.ejecutado)}</div>
-            <div className={`col-span-2 px-2 py-3 text-right font-mono text-xs ${devColor(totals.desviacion)}`}>{fm(totals.desviacion)}</div>
-            <div className={`col-span-2 px-2 py-3 text-right font-mono text-xs ${devColor(totals.desviacion)}`}>{totals.desviacion_pct.toFixed(1)}%</div>
-            <div className="col-span-2"></div>
-          </div>
+                <td></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
       )}
 

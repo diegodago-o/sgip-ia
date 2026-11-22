@@ -10,7 +10,7 @@ import {
 const ROLE_LABELS = {
   admin: 'Administrador',
   gerente_proyecto: 'Gerente de Proyecto',
-  director_pmo: 'Director PMO',
+  director_pmo: 'Gerente de Programa',
   ceo: 'Dirección General',
   apoyo: 'Apoyo / Seguimiento',
 };

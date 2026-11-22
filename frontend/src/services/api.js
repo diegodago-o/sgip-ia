@@ -75,6 +75,15 @@ export const budgetAPI = {
   financialSummary: (projectId) => api.get(`/budget/${projectId}/financial-summary`),
   init: (projectId) => api.post(`/budget/${projectId}/init`),
   syncValue: (projectId) => api.post(`/budget/${projectId}/sync-value`),
+  // Línea base y versiones. versions → { data: { state:'libre'|'en_aprobacion'|'bloqueado', pending_version_id, current_version, baseline_version, open_change, versions:[...] } }
+  versions: (projectId) => api.get(`/budget/${projectId}/versions`),
+  versionGet: (projectId, id) => api.get(`/budget/${projectId}/versions/${id}`),
+  // other: id de otra versión o 'live' (presupuesto actual) → { data: { from, to, changes:[{fuente,item_id,action,label,before,after,delta,fields}], totals_before, totals_after, delta } }
+  versionCompare: (projectId, id, other) => api.get(`/budget/${projectId}/versions/${id}/compare/${other}`),
+  versionSubmit: (projectId, notes) => api.post(`/budget/${projectId}/versions/submit`, { notes }),
+  versionAdopt: (projectId, notes) => api.post(`/budget/${projectId}/versions/adopt`, { notes }),
+  versionApprove: (projectId, id, comment) => api.post(`/budget/${projectId}/versions/${id}/approve`, { comment }),
+  versionReject: (projectId, id, reason) => api.post(`/budget/${projectId}/versions/${id}/reject`, { reason }),
   // Income
   incomeList: (projectId) => api.get(`/budget/${projectId}/income`),
   incomeAdd: (projectId, data) => api.post(`/budget/${projectId}/income`, data),
@@ -195,9 +204,18 @@ export const minutesAPI = {
 export const changesAPI = {
   list: (pid) => api.get(`/exec/${pid}/changes`),
   summary: (pid) => api.get(`/exec/${pid}/changes/summary`),
+  get: (pid, id) => api.get(`/exec/${pid}/changes/${id}`),
+  // data admite items: [{ fuente:'income'|'income_schedule'|'payroll'|'contractors'|'expenses', item_id|null, action:'agregar'|'modificar'|'retirar', values:{...} }]
   create: (pid, data) => api.post(`/exec/${pid}/changes`, data),
   update: (pid, id, data) => api.put(`/exec/${pid}/changes/${id}`, data),
   delete: (pid, id) => api.delete(`/exec/${pid}/changes/${id}`),
+  // Vista previa de ítems sin guardar → { data: { items:[{...,before,after,delta,label}], budget_delta } }
+  previewItems: (pid, items) => api.post(`/exec/${pid}/changes/preview-items`, { items }),
+  // Aprobación en dos pasos: 1.º Gerente de Programa (director_pmo), 2.º Director General (ceo); admin puede ambos
+  approve: (pid, id, comment) => api.post(`/exec/${pid}/changes/${id}/approve`, { comment }),
+  reject: (pid, id, reason) => api.post(`/exec/${pid}/changes/${id}/reject`, { reason }),
+  // Aplica los ítems al presupuesto, propaga el impacto contractual y crea la versión (solo estado 'aprobado')
+  implement: (pid, id) => api.post(`/exec/${pid}/changes/${id}/implement`),
 };
 
 export const risksAPI = {

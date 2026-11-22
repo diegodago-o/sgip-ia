@@ -732,7 +732,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
         item.cargo, parseInt(item.cantidad)||1,
         TC_LABEL[item.tipo_contrato]||item.tipo_contrato,
         valorLabel,
-        `${item.arl_nivel||'I'} — ${parseFloat(item.arl_pct||0.522).toFixed(3)}%`,
+        item.arl_nivel === 'NA' ? 'N/A — sin ARL (neto)' : `${item.arl_nivel||'I'} — ${parseFloat(item.arl_pct ?? 0.522).toFixed(3)}%`,
         item.mes_inicio||1, item.mes_fin||projectMonths,
         item.meses_vinculacion||projectMonths,
         parseFloat(item.costo_mensual||0),

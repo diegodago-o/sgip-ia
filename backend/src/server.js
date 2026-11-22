@@ -381,6 +381,10 @@ async function runMigrations() {
   await run('projects.correspondence_logo',
     'ALTER TABLE projects ADD COLUMN correspondence_logo MEDIUMTEXT NULL DEFAULT NULL');
 
+  // ── Honorarios: contratistas sin ARL (valor neto) ─────────────────
+  await run('budget_contractors.arl_nivel NA',
+    "ALTER TABLE budget_contractors MODIFY COLUMN arl_nivel ENUM('I','II','III','IV','V','NA') NULL DEFAULT 'I'");
+
   // ── Correspondencia v2: Entrada/Salida ──────────────────────────────
   await run('correspondence.direction',
     "ALTER TABLE correspondence ADD COLUMN direction ENUM('salida','entrada') NOT NULL DEFAULT 'salida' AFTER project_id");

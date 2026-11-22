@@ -12,8 +12,9 @@ function validate(req, res) {
   return true;
 }
 
-// ARL rates by risk level
-const ARL_RATES = { I: 0.522, II: 1.044, III: 2.436, IV: 4.350, V: 6.960 };
+// ARL rates by risk level. 'NA' = contratista sin ARL a cargo del proyecto: el valor pactado es neto.
+const ARL_RATES = { I: 0.522, II: 1.044, III: 2.436, IV: 4.350, V: 6.960, NA: 0 };
+const arlPctFor = (nivel, fallback = 0.522) => ARL_RATES[nivel] ?? fallback;
 
 // ── Payroll cost calculator ──
 function calcPayroll(p, projectMonths) {
@@ -317,7 +318,7 @@ router.post('/:projectId/contractors', roleMiddleware('admin', 'director'), [par
   const b = req.body;
   if (parseInt(b.mes_inicio) > pm) return res.status(400).json({ error: `Mes inicio no puede ser mayor al plazo del contrato (${pm} meses)` });
   if (b.mes_fin && parseInt(b.mes_fin) > pm) return res.status(400).json({ error: `Mes fin no puede ser mayor al plazo del contrato (${pm} meses). Gestione un control de cambios para ampliar el plazo.` });
-  if (b.arl_nivel) b.arl_pct = ARL_RATES[b.arl_nivel] || 0.522;
+  if (b.arl_nivel) b.arl_pct = arlPctFor(b.arl_nivel);
   const calc = calcContractor(b, pm);
 
   const [r] = await pool.execute(
@@ -341,13 +342,13 @@ router.put('/:projectId/contractors/:id', roleMiddleware('admin', 'director'), [
   const [existing] = await pool.execute('SELECT * FROM budget_contractors WHERE id = ? AND project_id = ?', [req.params.id, req.params.projectId]);
   if (existing.length === 0) return res.status(404).json({ error: 'No encontrado' });
   const merged = { ...existing[0], ...req.body };
-  if (merged.arl_nivel) merged.arl_pct = ARL_RATES[merged.arl_nivel] || merged.arl_pct;
+  if (merged.arl_nivel) merged.arl_pct = arlPctFor(merged.arl_nivel, merged.arl_pct);
   const calc = calcContractor(merged, pm);
 
   const allowed = ['cargo','cantidad','tipo_contrato','valor_mensual','valor_hora','horas_mes','valor_producto','cantidad_productos','arl_nivel','arl_pct','mes_inicio','mes_fin','notes'];
   const updates = []; const values = [];
   allowed.forEach(f => { if (req.body[f] !== undefined) { updates.push(`${f}=?`); values.push(req.body[f] === '' ? null : req.body[f]); } });
-  if (req.body.arl_nivel) { updates.push('arl_pct=?'); values.push(ARL_RATES[req.body.arl_nivel] || 0.522); }
+  if (req.body.arl_nivel) { updates.push('arl_pct=?'); values.push(arlPctFor(req.body.arl_nivel)); }
   updates.push('arl_valor_mensual=?', 'costo_mensual=?', 'meses_vinculacion=?', 'costo_total=?');
   values.push(calc.arl_valor_mensual, calc.costo_mensual, calc.meses_vinculacion, calc.costo_total, req.params.id);
   await pool.execute(`UPDATE budget_contractors SET ${updates.join(',')} WHERE id = ?`, values);

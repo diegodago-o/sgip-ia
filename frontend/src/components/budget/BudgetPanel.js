@@ -18,7 +18,8 @@ const EXP_CATS = [
 ];
 const EXP_CAT_MAP = Object.fromEntries(EXP_CATS.map(c=>[c.key,c]));
 
-const ARL_LEVELS = [{v:'I',l:'I - 0.522%',p:0.522},{v:'II',l:'II - 1.044%',p:1.044},{v:'III',l:'III - 2.436%',p:2.436},{v:'IV',l:'IV - 4.350%',p:4.350},{v:'V',l:'V - 6.960%',p:6.960}];
+const ARL_LEVELS = [{v:'I',l:'I - 0.522%',p:0.522},{v:'II',l:'II - 1.044%',p:1.044},{v:'III',l:'III - 2.436%',p:2.436},{v:'IV',l:'IV - 4.350%',p:4.350},{v:'V',l:'V - 6.960%',p:6.960},{v:'NA',l:'N/A - sin ARL (valor neto)',p:0}];
+const arlLabel = item => item.arl_nivel === 'NA' ? 'N/A (neto)' : `${item.arl_nivel} (${item.arl_pct}%)`;
 
 const SUB_TABS = [
   { id:'resultado', label:'Estado de Resultados', icon: BarChart3 },
@@ -534,7 +535,7 @@ function ContractorsTab({ projectId, projectMonths, onUpdate }) {
                 <td className="px-3 py-2.5"><p className="font-medium text-brand-900">{item.cargo}</p><p className="text-[10px] text-surface-400">Mes {item.mes_inicio} a {item.mes_fin||projectMonths}</p></td>
                 <td className="px-3 py-2.5 text-center">{item.cantidad}</td>
                 <td className="px-3 py-2.5 text-xs text-surface-500">{TC[item.tipo_contrato]||item.tipo_contrato}</td>
-                <td className="px-3 py-2.5 text-xs text-surface-500">{item.arl_nivel} ({item.arl_pct}%)</td>
+                <td className="px-3 py-2.5 text-xs text-surface-500">{arlLabel(item)}</td>
                 <td className="px-3 py-2.5 text-center">{item.meses_vinculacion}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs font-semibold text-brand-700">{fm(item.costo_mensual)}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs font-bold text-brand-900">{fm(item.costo_total)}</td>

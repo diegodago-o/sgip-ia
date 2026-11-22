@@ -24,6 +24,13 @@ router.get('/:projectId/versions', [param('projectId').isInt()], async (req, res
   } catch (e) { fail(res, e); }
 });
 
+// Ficha comparativa: línea base, versiones, presupuesto actual y ejecutado, misma estructura de cuentas
+router.get('/:projectId/ficha', [param('projectId').isInt()], async (req, res) => {
+  if (!validate(req, res)) return;
+  try { res.json({ data: await require('../services/budgetFicha').buildFicha(parseInt(req.params.projectId)) }); }
+  catch (e) { fail(res, e); }
+});
+
 router.get('/:projectId/versions/:id', [param('projectId').isInt(), param('id').isInt()], async (req, res) => {
   if (!validate(req, res)) return;
   try {

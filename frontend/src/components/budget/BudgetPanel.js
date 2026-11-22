@@ -3,9 +3,10 @@ import { budgetAPI, exportsAPI } from '../../services/api';
 import {
   Plus, Trash2, Edit2, Save, Loader2, X, DollarSign, Users, Briefcase,
   Building, Car, Settings, AlertCircle, CheckCircle2, BarChart3, ChevronDown, Download, RefreshCw,
-  Lock, History, Send, GitCompare, XCircle, ClipboardCheck, ArrowLeft,
+  Lock, History, Send, GitCompare, XCircle, ClipboardCheck, ArrowLeft, LayoutGrid,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import BudgetFichaModal from './BudgetFichaModal';
 
 function fm(v) { return v != null ? new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(v) : '$0'; }
 const fd = x => x ? new Date(x).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' }) : '—';
@@ -985,7 +986,7 @@ function ActionModal({ title, description, label, placeholder, required = false,
 // ═══ LÍNEA BASE: barra de estado ═══
 const STEP_LABEL = { gp: 'Gerente de Programa', dg: 'Director General' };
 
-function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions }) {
+function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions, onOpenFicha }) {
   const [action, setAction] = useState(null); // 'submit' | 'approve' | 'reject'
   const [busy, setBusy] = useState(false);
 
@@ -1011,9 +1012,14 @@ function BaselineBar({ projectId, info, perms, onChanged, onOpenVersions }) {
   };
 
   const versionsBtn = (
-    <button onClick={onOpenVersions} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-brand-700 text-xs font-medium hover:bg-brand-50 border border-brand-200 transition-colors">
-      <History className="w-3.5 h-3.5"/> Versiones{versions.length ? ` (${versions.length})` : ''}
-    </button>
+    <>
+      <button onClick={onOpenFicha} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-brand-700 text-xs font-medium hover:bg-brand-50 border border-brand-200 transition-colors" title="Línea base, versiones y ejecutado en columnas, con la misma estructura de cuentas">
+        <LayoutGrid className="w-3.5 h-3.5"/> Ficha comité
+      </button>
+      <button onClick={onOpenVersions} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-brand-700 text-xs font-medium hover:bg-brand-50 border border-brand-200 transition-colors">
+        <History className="w-3.5 h-3.5"/> Versiones{versions.length ? ` (${versions.length})` : ''}
+      </button>
+    </>
   );
 
   let body = null;
@@ -1304,6 +1310,7 @@ export default function BudgetPanel({ projectId, perms = {} }) {
   const [toast, setToast] = useState(null);
   const [versionsInfo, setVersionsInfo] = useState(null);
   const [showVersions, setShowVersions] = useState(false);
+  const [showFicha, setShowFicha] = useState(false);
 
   const loadVersions = useCallback(async()=>{try{const{data}=await budgetAPI.versions(projectId);setVersionsInfo(data.data||null);}catch{setVersionsInfo(null);}}, [projectId]);
   const load = useCallback(async()=>{try{const{data}=await budgetAPI.summary(projectId);setSummary(data.data);}catch{}finally{setLoading(false);} loadVersions();}, [projectId, loadVersions]);
@@ -1361,8 +1368,9 @@ export default function BudgetPanel({ projectId, perms = {} }) {
       {/* Línea base: estado y acciones */}
       <BaselineBar projectId={projectId} info={versionsInfo} perms={perms}
         onChanged={(msg, type) => { notify(msg, type); if (type !== 'error') { load(); } }}
-        onOpenVersions={() => setShowVersions(true)} />
+        onOpenVersions={() => setShowVersions(true)} onOpenFicha={() => setShowFicha(true)} />
       {showVersions && <VersionsModal projectId={projectId} info={versionsInfo} onClose={() => setShowVersions(false)} />}
+      {showFicha && <BudgetFichaModal projectId={projectId} onClose={() => setShowFicha(false)} />}
 
       {/* Sub-tabs */}
       <div className="flex gap-1 border-b border-surface-100 overflow-x-auto">

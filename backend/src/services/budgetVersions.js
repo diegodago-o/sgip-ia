@@ -37,6 +37,8 @@ async function snapshot(projectId, db = pool) {
     data[f] = rows;
   }
   try { const [ded] = await db.execute('SELECT * FROM budget_deductions WHERE project_id = ? ORDER BY id', [pid]); data.deductions = ded; } catch { data.deductions = []; }
+  // Cuentas PUC directas: no entran en el control de cambios por ítem, pero sí en la ficha comparativa (gastos)
+  try { const [puc] = await db.execute('SELECT * FROM budget_puc_accounts WHERE project_id = ? ORDER BY sort_order, cuenta', [pid]); data.puc_accounts = puc; } catch { data.puc_accounts = []; }
   data.totals = totalsOf(data);
   return data;
 }

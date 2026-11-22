@@ -80,6 +80,8 @@ export const budgetAPI = {
   versionGet: (projectId, id) => api.get(`/budget/${projectId}/versions/${id}`),
   // other: id de otra versión o 'live' (presupuesto actual) → { data: { from, to, changes:[{fuente,item_id,action,label,before,after,delta,fields}], totals_before, totals_after, delta } }
   versionCompare: (projectId, id, other) => api.get(`/budget/${projectId}/versions/${id}/compare/${other}`),
+  // Ficha comparativa → { data: { rows:[{key,code,label,group,bold,highlight,pct,onlyExec}], columns:[{key,kind:'version'|'live'|'exec',label,sublabel,date,values:{...}}] } }
+  ficha: (projectId) => api.get(`/budget/${projectId}/ficha`),
   versionSubmit: (projectId, notes) => api.post(`/budget/${projectId}/versions/submit`, { notes }),
   versionAdopt: (projectId, notes) => api.post(`/budget/${projectId}/versions/adopt`, { notes }),
   versionApprove: (projectId, id, comment) => api.post(`/budget/${projectId}/versions/${id}/approve`, { comment }),

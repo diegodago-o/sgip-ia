@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { changesAPI, budgetAPI, documentsAPI } from '../../services/api';
 import {
   Plus, Edit2, Trash2, X, Save, Loader2, ArrowUpRight, ArrowDownRight, Clock, AlertTriangle,
-  CheckCircle2, Zap, ChevronDown, ChevronUp, ThumbsUp, ThumbsDown, PlayCircle, Calculator, Layers, Lock, Unlock, Hourglass, FileText, Link2,
+  CheckCircle2, Zap, ChevronDown, ChevronUp, ThumbsUp, ThumbsDown, PlayCircle, Calculator, Layers, Lock, Unlock, Hourglass, FileText, Link2, LayoutGrid,
 } from 'lucide-react';
+import BudgetFichaModal from '../budget/BudgetFichaModal';
 
 // ─── Catálogos ───────────────────────────────────────────────────────────────
 // Dos clases de cambio, cada una con su propio formulario: contractual (valor, plazo, alcance del contrato) y
@@ -592,6 +593,7 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null); // { kind:'contractual'|'presupuestal', item|null }
   const [filter, setFilter] = useState('todos'); // todos | contractual | presupuestal
+  const [showFicha, setShowFicha] = useState(false);
   const [reason, setReason] = useState(null); // { mode:'approve'|'reject', change }
   const [toast, setToast] = useState(null);
   const [error, setError] = useState(null);
@@ -763,17 +765,24 @@ export default function ChangesPanel({ projectId, perms = {}, onProjectChanged }
             </button>
           ))}
         </div>
-        {canCreate && (
-          <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <button type="button" onClick={() => setShowFicha(true)} className="btn-ghost text-sm flex items-center gap-1.5" title="Línea base, versiones y ejecutado en columnas, con la misma estructura de cuentas">
+            <LayoutGrid className="w-4 h-4" /> Ficha comité
+          </button>
+          {canCreate && (
+          <>
             <button onClick={() => setModal({ kind:'contractual', item:null })} className="btn-primary text-sm flex items-center gap-1.5" title="Otrosí, adición, suspensión, reinicio o modificación de alcance">
               <FileText className="w-4 h-4" /> Cambio contractual
             </button>
             <button onClick={() => setModal({ kind:'presupuestal', item:null })} className="btn-ghost text-sm flex items-center gap-1.5" title="Agregar, modificar o retirar partidas del presupuesto">
               <Layers className="w-4 h-4" /> Ajuste presupuestal
             </button>
-          </div>
-        )}
+          </>
+          )}
+        </div>
       </div>
+
+      {showFicha && <BudgetFichaModal projectId={projectId} onClose={() => setShowFicha(false)} />}
 
       {visible.length === 0 ? <p className="text-center py-8 text-surface-400 text-sm">{items.length === 0 ? 'Sin cambios registrados' : 'Sin cambios de esta clase'}</p> :
         <div className="space-y-2">{visible.map(c => {

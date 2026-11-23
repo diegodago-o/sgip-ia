@@ -15,13 +15,7 @@ function validate(req, res) { const e = validationResult(req); if (!e.isEmpty())
 // No manual entry needed — reads real data from other modules
 // ═══════════════════════════════════════════════════════════
 
-function getMonthLabel(startDate, m) {
-  if (!startDate) return `Mes ${m}`;
-  const d = new Date(startDate);
-  d.setMonth(d.getMonth() + m - 1);
-  const names = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  return `${names[d.getMonth()]} ${d.getFullYear()}`;
-}
+const { monthLabel: getMonthLabel, monthsFromTerm } = require('../services/projectMonths');
 
 function getMonthEnd(startDate, m) {
   const d = new Date(startDate);
@@ -45,10 +39,7 @@ router.get('/:projectId/progress', [param('projectId').isInt()], async (req, res
     const cv = parseFloat(p.contract_value || 0);
 
     // Calculate total months
-    let totalMonths = 12;
-    if (p.execution_term_unit === 'meses') totalMonths = p.execution_term || 12;
-    else if (p.execution_term_unit === 'anos') totalMonths = (p.execution_term || 1) * 12;
-    else totalMonths = Math.ceil((p.execution_term || 360) / 30);
+    const totalMonths = monthsFromTerm(p.execution_term, p.execution_term_unit);
 
     // Get schedule activities for physical progress
     const [activities] = await pool.execute(

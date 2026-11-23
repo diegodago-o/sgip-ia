@@ -220,6 +220,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/exports', exportLimiter, exportRoutes);
 app.use('/api/budget', budgetTrackingRoutes);
 app.use('/api/budget', require('./routes/budgetVersions'));
+app.use('/api/budget', require('./routes/budgetMatrix'));
 app.use('/api/ai-populate', aiLimiter, aiPopulateRoutes);
 app.use('/api/committee', committeeRoutes);
 app.use('/api/committee/:projectId/commitments', committeeCommitmentsRoutes);
@@ -435,6 +436,15 @@ async function runMigrations() {
   await run('change_orders.change_type ajuste_presupuestal',
     "ALTER TABLE change_orders MODIFY COLUMN change_type ENUM('adicion_presupuestal','adicion_plazo','modificacion_alcance','otro_si','suspension','reinicio','ajuste_presupuestal') NOT NULL");
   await run('change_orders.related_change_id', 'ALTER TABLE change_orders ADD COLUMN related_change_id INT NULL AFTER budget_version_id');
+
+  // ── Migración 003 (tasas de retención en el flujo de ingresos + vínculo pago→flujo) por si no se corrió a mano ──
+  await run('budget_income_schedule.retefuente_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN retefuente_pct DECIMAL(5,2) NOT NULL DEFAULT 0');
+  await run('budget_income_schedule.reteica_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN reteica_pct DECIMAL(5,3) NOT NULL DEFAULT 0');
+  await run('budget_income_schedule.reteiva_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN reteiva_pct DECIMAL(5,2) NOT NULL DEFAULT 0');
+  await run('budget_income_schedule.gmf_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN gmf_pct DECIMAL(5,3) NOT NULL DEFAULT 0');
+  await run('payments.schedule_id', 'ALTER TABLE payments ADD COLUMN schedule_id INT NULL DEFAULT NULL');
+  await run('payments.gmf_pct', 'ALTER TABLE payments ADD COLUMN gmf_pct DECIMAL(5,3) NOT NULL DEFAULT 0');
+  await run('payments.gmf_value', 'ALTER TABLE payments ADD COLUMN gmf_value DECIMAL(15,2) NOT NULL DEFAULT 0');
 
   // ── Honorarios: contratistas sin ARL (valor neto) ─────────────────
   await run('budget_contractors.arl_nivel NA',

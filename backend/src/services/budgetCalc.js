@@ -1,5 +1,4 @@
 // Cálculos del presupuesto compartidos por las rutas de presupuesto, control de cambios y versiones.
-const pool = require('../config/database');
 
 // ARL rates by risk level. 'NA' = contratista sin ARL a cargo del proyecto: el valor pactado es neto.
 const ARL_RATES = { I: 0.522, II: 1.044, III: 2.436, IV: 4.350, V: 6.960, NA: 0 };
@@ -55,13 +54,7 @@ function calcExpense(e, projectMonths) {
   return { meses, valor_mensual: Math.round(valorMensual * 100) / 100, valor_total: Math.round(valorTotal * 100) / 100 };
 }
 
-async function getProjectMonths(projectId) {
-  const [rows] = await pool.execute('SELECT execution_term, execution_term_unit FROM projects WHERE id = ?', [projectId]);
-  if (rows.length === 0) return 12;
-  const p = rows[0];
-  if (p.execution_term_unit === 'meses') return p.execution_term || 12;
-  if (p.execution_term_unit === 'anos') return (p.execution_term || 1) * 12;
-  return Math.ceil((p.execution_term || 360) / 30);
-}
+// Plazo en meses: definido una sola vez en services/projectMonths.js
+const { getProjectMonths } = require('./projectMonths');
 
 module.exports = { ARL_RATES, arlPctFor, calcPayroll, calcContractor, calcExpense, getProjectMonths };

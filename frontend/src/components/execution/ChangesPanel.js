@@ -5,6 +5,7 @@ import {
   CheckCircle2, Zap, ChevronDown, ChevronUp, ThumbsUp, ThumbsDown, PlayCircle, Calculator, Layers, Lock, Unlock, Hourglass, FileText, Link2, LayoutGrid,
 } from 'lucide-react';
 import BudgetFichaModal from '../budget/BudgetFichaModal';
+import { monthOptions, monthName } from '../../utils/months';
 
 // ─── Catálogos ───────────────────────────────────────────────────────────────
 // Dos clases de cambio, cada una con su propio formulario: contractual (valor, plazo, alcance del contrato) y
@@ -42,7 +43,7 @@ const TC_OPTS = [['mensual','Mensual'],['por_horas','Por horas'],['por_productos
 const TP_OPTS = [['mensual','Mensual'],['hito','Hito'],['unico','Único']];
 
 // Definición de fuentes del presupuesto: etiqueta, método de lista, campo de referencia y campos editables.
-// t: text | money | int | date | select. showIf: función (values) => boolean para campos condicionales.
+// t: text | money | int | date | select | month (mes del proyecto, lista "1 · Ago 2025"). showIf: (values) => boolean.
 const FUENTES = {
   income: {
     l:'Ingresos', list:'incomeList', refKey:'value',
@@ -58,7 +59,7 @@ const FUENTES = {
     defaults:{ tipo_pago:'hito' },
     fields:[
       { k:'tipo_pago', l:'Tipo de pago', t:'select', opts:TP_OPTS },
-      { k:'mes', l:'Mes', t:'int' },
+      { k:'mes', l:'Mes', t:'month' },
       { k:'descripcion', l:'Descripción', t:'text' },
       { k:'valor_sin_iva', l:'Valor sin IVA', t:'money' },
       { k:'valor_iva', l:'IVA', t:'money' },
@@ -75,8 +76,8 @@ const FUENTES = {
       { k:'cantidad', l:'Cantidad', t:'int' },
       { k:'salario_base', l:'Salario base', t:'money' },
       { k:'aux_transporte', l:'Aux. transporte', t:'money' },
-      { k:'mes_inicio', l:'Mes inicio', t:'int' },
-      { k:'mes_fin', l:'Mes fin', t:'int' },
+      { k:'mes_inicio', l:'Mes inicio', t:'month' },
+      { k:'mes_fin', l:'Mes fin', t:'month' },
       { k:'notes', l:'Notas', t:'text', full:true },
     ],
   },
@@ -93,8 +94,8 @@ const FUENTES = {
       { k:'valor_producto', l:'Valor producto', t:'money', showIf: v => v.tipo_contrato === 'por_productos' },
       { k:'cantidad_productos', l:'Cant. productos', t:'int', showIf: v => v.tipo_contrato === 'por_productos' },
       { k:'arl_nivel', l:'Nivel ARL', t:'select', opts:ARL_OPTS },
-      { k:'mes_inicio', l:'Mes inicio', t:'int' },
-      { k:'mes_fin', l:'Mes fin', t:'int' },
+      { k:'mes_inicio', l:'Mes inicio', t:'month' },
+      { k:'mes_fin', l:'Mes fin', t:'month' },
       { k:'notes', l:'Notas', t:'text', full:true },
     ],
   },
@@ -106,8 +107,8 @@ const FUENTES = {
       { k:'label', l:'Concepto', t:'text' },
       { k:'cantidad', l:'Cantidad', t:'int' },
       { k:'valor_unitario', l:'Valor unitario', t:'money' },
-      { k:'mes_inicio', l:'Mes inicio', t:'int' },
-      { k:'mes_fin', l:'Mes fin', t:'int' },
+      { k:'mes_inicio', l:'Mes inicio', t:'month' },
+      { k:'mes_fin', l:'Mes fin', t:'month' },
       { k:'notes', l:'Notas', t:'text', full:true },
     ],
   },
@@ -126,11 +127,11 @@ function fmtDate(d, withTime = false) {
   if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; return dt.toLocaleString('es-CO', opts); }
   return dt.toLocaleDateString('es-CO', opts);
 }
-function itemLabel(row, fuente) {
+function itemLabel(row, fuente, startDate = null) {
   if (!row) return '';
   const base = row.cargo || row.label || row.descripcion;
   if (base) return base;
-  if (fuente === 'income_schedule') return `Pago ${row.tipo_pago || ''}${row.mes ? ' mes ' + row.mes : ''}`.trim();
+  if (fuente === 'income_schedule') return `Pago ${row.tipo_pago || ''}${row.mes ? ' ' + (monthName(startDate, row.mes) || 'mes ' + row.mes) : ''}`.trim();
   return `Ítem #${row.id}`;
 }
 function unwrap(r) { const d = r?.data; return Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []); }
@@ -147,13 +148,13 @@ function pickFields(fuente, row) {
 }
 function norm(f, v) {
   if (v == null || v === '') return '';
-  if (f.t === 'money' || f.t === 'int') { const n = Number(v); return isNaN(n) ? '' : String(n); }
+  if (f.t === 'money' || f.t === 'int' || f.t === 'month') { const n = Number(v); return isNaN(n) ? '' : String(n); }
   if (f.t === 'date') return String(v).slice(0, 10);
   return String(v).trim();
 }
 function cast(f, v) {
   if (v == null || v === '') return null;
-  if (f.t === 'money' || f.t === 'int') { const n = Number(v); return isNaN(n) ? null : n; }
+  if (f.t === 'money' || f.t === 'int' || f.t === 'month') { const n = Number(v); return isNaN(n) ? null : n; }
   return v;
 }
 function findRow(lists, fuente, itemId) { return (lists[fuente] || []).find(r => String(r.id) === String(itemId)) || null; }
@@ -235,8 +236,10 @@ function ItemsTable({ items, budgetDelta, compact }) {
 }
 
 // ─── Fila de ítem en el modal ────────────────────────────────────────────────
-function ItemRow({ row, lists, loadingLists, onChange, onRemove }) {
+function ItemRow({ row, lists, loadingLists, onChange, onRemove, calendar = {} }) {
   const def = FUENTES[row.fuente];
+  const monthOpts = monthOptions(calendar.start_date, calendar.project_months || 12);
+  const monthText = v => { const o = monthOpts.find(x => String(x.value) === String(v)); return o ? o.label : (v ?? '—') || '—'; };
   const list = lists[row.fuente];
   const orig = row.action !== 'agregar' && row.item_id ? findRow(lists, row.fuente, row.item_id) : null;
 
@@ -276,7 +279,7 @@ function ItemRow({ row, lists, loadingLists, onChange, onRemove }) {
                 <select value={row.item_id} onChange={e => setItem(e.target.value)} className="input-field text-xs">
                   <option value="">Seleccione...</option>
                   {row.item_id && !orig && <option value={row.item_id}>Ítem #{row.item_id} (no encontrado)</option>}
-                  {(list || []).map(r => <option key={r.id} value={r.id}>{itemLabel(r, row.fuente)} — {fmtM(r[def.refKey])}</option>)}
+                  {(list || []).map(r => <option key={r.id} value={r.id}>{itemLabel(r, row.fuente, calendar.start_date)} — {fmtM(r[def.refKey])}</option>)}
                 </select>
               )}
             </>
@@ -286,7 +289,7 @@ function ItemRow({ row, lists, loadingLists, onChange, onRemove }) {
       </div>
 
       {row.action === 'retirar' && row.item_id && (
-        <p className="text-xs text-red-700 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Se retirará del presupuesto: <span className="font-medium">{orig ? itemLabel(orig, row.fuente) : `Ítem #${row.item_id}`}</span>{orig && <span className="text-surface-500">({fmtM(orig[def.refKey])})</span>}</p>
+        <p className="text-xs text-red-700 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Se retirará del presupuesto: <span className="font-medium">{orig ? itemLabel(orig, row.fuente, calendar.start_date) : `Ítem #${row.item_id}`}</span>{orig && <span className="text-surface-500">({fmtM(orig[def.refKey])})</span>}</p>
       )}
 
       {row.action !== 'retirar' && (row.action === 'agregar' || row.item_id) && (
@@ -302,6 +305,11 @@ function ItemRow({ row, lists, loadingLists, onChange, onRemove }) {
                     <option value="">—</option>
                     {f.opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
+                ) : f.t === 'month' ? (
+                  <select value={cur} onChange={setVal(f.k)} className={`input-field text-xs ${changed ? 'border-blue-300' : ''}`}>
+                    <option value="">{f.k === 'mes_fin' ? 'Hasta el último mes' : '—'}</option>
+                    {monthOpts.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
                 ) : (
                   <input
                     type={f.t === 'date' ? 'date' : (f.t === 'money' || f.t === 'int') ? 'number' : 'text'}
@@ -310,7 +318,7 @@ function ItemRow({ row, lists, loadingLists, onChange, onRemove }) {
                     className={`input-field text-xs ${changed ? 'border-blue-300' : ''}`}
                   />
                 )}
-                {changed && <p className="text-[10px] text-surface-400 mt-0.5 truncate">Actual: {f.t === 'money' ? fmtM(orig[f.k]) : (orig[f.k] ?? '—') || '—'}</p>}
+                {changed && <p className="text-[10px] text-surface-400 mt-0.5 truncate">Actual: {f.t === 'money' ? fmtM(orig[f.k]) : f.t === 'month' ? monthText(orig[f.k]) : (orig[f.k] ?? '—') || '—'}</p>}
               </div>
             );
           })}
@@ -379,6 +387,7 @@ function ChangeModal({ item, kind, projectId, hasBaseline, contractualChanges = 
   })));
   const [lists, setLists] = useState({});
   const [loadingLists, setLoadingLists] = useState(false);
+  const [calendar, setCalendar] = useState({}); // { start_date, project_months } para nombrar los meses
   const [documents, setDocuments] = useState([]);
   const [preview, setPreview] = useState(null);
   const [previewing, setPreviewing] = useState(false);
@@ -397,6 +406,7 @@ function ChangeModal({ item, kind, projectId, hasBaseline, contractualChanges = 
     if (!isBudget) return undefined;
     let alive = true;
     setLoadingLists(true);
+    budgetAPI.summary(projectId).then(r => { if (alive) setCalendar({ start_date: r.data?.data?.start_date || null, project_months: r.data?.data?.project_months || 12 }); }).catch(() => {});
     const keys = Object.keys(FUENTES);
     Promise.allSettled(keys.map(k => budgetAPI[FUENTES[k].list](projectId))).then(results => {
       if (!alive) return;
@@ -535,7 +545,7 @@ function ChangeModal({ item, kind, projectId, hasBaseline, contractualChanges = 
             )}
             <div className="space-y-2">
               {rows.map(r => (
-                <ItemRow key={r.key} row={r} lists={lists} loadingLists={loadingLists}
+                <ItemRow key={r.key} row={r} lists={lists} loadingLists={loadingLists} calendar={calendar}
                   onChange={nr => setRows(rs => rs.map(x => x.key === r.key ? nr : x))}
                   onRemove={() => setRows(rs => rs.filter(x => x.key !== r.key))} />
               ))}

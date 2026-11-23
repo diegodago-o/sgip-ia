@@ -517,26 +517,10 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
       activos_fijos:'Activos Fijos', otros:'Otros Gastos',
     };
 
-    // Project duration
-    const projectMonths = (() => {
-      if (p.execution_term_unit === 'meses') return p.execution_term || 12;
-      if (p.execution_term_unit === 'anos')  return (p.execution_term || 1) * 12;
-      return Math.ceil((p.execution_term || 360) / 30);
-    })();
-
-    // Monthly breakdown calc
-    const monthly = [];
-    for (let m = 1; m <= projectMonths; m++) {
-      const mp = payroll.filter(i=>parseInt(i.mes_inicio)<=m&&(!i.mes_fin||parseInt(i.mes_fin)>=m))
-        .reduce((s,i)=>s+parseFloat(i.costo_mensual||0)*(parseInt(i.cantidad)||1),0);
-      const mc = contractors.filter(i=>parseInt(i.mes_inicio)<=m&&(!i.mes_fin||parseInt(i.mes_fin)>=m))
-        .reduce((s,i)=>s+parseFloat(i.costo_mensual||0)*(parseInt(i.cantidad)||1),0);
-      const me = expenses.filter(i=>parseInt(i.mes_inicio)<=m&&(!i.mes_fin||parseInt(i.mes_fin)>=m))
-        .reduce((s,i)=>s+parseFloat(i.valor_mensual||0),0);
-      const mi = incomeScheduleRows.filter(i=>parseInt(i.mes||0)===m)
-        .reduce((s,i)=>s+parseFloat(i.valor_con_iva||0),0);
-      monthly.push({ month:m, payroll:mp, contractors:mc, expenses:me, total:mp+mc+me, income:mi });
-    }
+    // Project duration + calendario (Mes 1 = mes de la fecha de inicio)
+    const PM = require('../services/projectMonths');
+    const projectMonths = PM.monthsFromTerm(p.execution_term, p.execution_term_unit);
+    const mesCell = m => { const i = PM.monthInfo(p.start_date, m); return i ? `M${m} · ${i.name}` : `M${m}`; };
 
     // Deduction totals
     const retTotal = deductions.filter(d=>d.tipo==='retencion').reduce((s,d)=>s+parseFloat(d.valor||0),0);
@@ -627,7 +611,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // SHEET 2 — INGRESOS (from budget_income_schedule)
     // ════════════════════════════════════════════════════════════
     const ws2 = wb.addWorksheet('Ingresos', { properties:{ tabColor:{ argb:C.green.slice(2) } } });
-    ws2.columns = [{width:5},{width:14},{width:7},{width:28},{width:18},{width:15},{width:18},{width:14},{width:14},{width:28}];
+    ws2.columns = [{width:5},{width:14},{width:16},{width:28},{width:18},{width:15},{width:18},{width:14},{width:14},{width:28}];
     addBanner(ws2, 'FLUJO DE INGRESOS — PROGRAMA DE PAGOS', 10, C.greenM);
 
     const incHdrs = ['N°','Tipo de Pago','Mes','Descripción','Valor sin IVA','IVA (19%)','Valor con IVA','Estado','Fecha Estimada','Notas'];
@@ -639,7 +623,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
       const estado = item.estado || 'pendiente';
       const estadoLabel = { pendiente:'Pendiente', facturado:'Facturado', recibido:'Recibido', rechazado:'Rechazado' }[estado] || estado;
       const row = ws2.addRow([
-        i+1, item.tipo_pago||'', item.mes||'', item.descripcion||'',
+        i+1, item.tipo_pago||'', item.mes ? mesCell(item.mes) : '', item.descripcion||'',
         parseFloat(item.valor_sin_iva||0), parseFloat(item.valor_iva||0), parseFloat(item.valor_con_iva||0),
         estadoLabel, item.fecha_estimada ? new Date(item.fecha_estimada).toLocaleDateString('es-CO') : '', item.notas||''
       ]);
@@ -671,7 +655,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // SHEET 3 — NÓMINA
     // ════════════════════════════════════════════════════════════
     const ws3 = wb.addWorksheet('Nómina', { properties:{ tabColor:{ argb:C.blue.slice(2) } } });
-    ws3.columns = [{width:28},{width:7},{width:16},{width:14},{width:8},{width:8},{width:10},{width:17},{width:17},{width:8},{width:18},{width:25}];
+    ws3.columns = [{width:28},{width:7},{width:16},{width:14},{width:15},{width:15},{width:10},{width:17},{width:17},{width:8},{width:18},{width:25}];
     addBanner(ws3, 'NÓMINA DE PERSONAL', 12, C.blue);
 
     const nomHdrs = ['Cargo','Cant.','Salario Base','Aux. Transp.','Mes Ini','Mes Fin','% Prest.','Costo Mensual s/Prest.','Costo Mensual c/Prest.','Meses','Costo Total','Notas'];
@@ -690,7 +674,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
       const row = ws3.addRow([
         item.cargo, parseInt(item.cantidad)||1,
         salBase, aux,
-        item.mes_inicio||1, item.mes_fin||projectMonths,
+        mesCell(item.mes_inicio||1), mesCell(item.mes_fin||projectMonths),
         pcts/100,
         costoMensSin, costoMensCon,
         item.meses_vinculacion || item.meses || projectMonths,
@@ -721,7 +705,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // SHEET 4 — HONORARIOS
     // ════════════════════════════════════════════════════════════
     const ws4 = wb.addWorksheet('Honorarios', { properties:{ tabColor:{ argb:C.orange.slice(2) } } });
-    ws4.columns = [{width:28},{width:7},{width:15},{width:20},{width:12},{width:8},{width:8},{width:10},{width:17},{width:8},{width:18},{width:25}];
+    ws4.columns = [{width:28},{width:7},{width:15},{width:20},{width:12},{width:15},{width:15},{width:10},{width:17},{width:8},{width:18},{width:25}];
     addBanner(ws4, 'PERSONAL CONTRATISTAS / HONORARIOS', 12, C.orange);
 
     const honHdrs = ['Cargo','Cant.','Tipo Contrato','Valor Contrato','ARL (Nivel/%)','Mes Ini','Mes Fin','Meses','Costo Mensual','Cant.','Costo Total','Notas'];
@@ -740,7 +724,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
         TC_LABEL[item.tipo_contrato]||item.tipo_contrato,
         valorLabel,
         item.arl_nivel === 'NA' ? 'N/A — sin ARL (neto)' : `${item.arl_nivel||'I'} — ${parseFloat(item.arl_pct ?? 0.522).toFixed(3)}%`,
-        item.mes_inicio||1, item.mes_fin||projectMonths,
+        mesCell(item.mes_inicio||1), mesCell(item.mes_fin||projectMonths),
         item.meses_vinculacion||projectMonths,
         parseFloat(item.costo_mensual||0),
         parseInt(item.cantidad)||1,
@@ -767,7 +751,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // SHEET 5 — GASTOS OPERATIVOS
     // ════════════════════════════════════════════════════════════
     const ws5 = wb.addWorksheet('Gastos Operativos', { properties:{ tabColor:{ argb:C.red.slice(2) } } });
-    ws5.columns = [{width:24},{width:32},{width:8},{width:16},{width:16},{width:7},{width:7},{width:8},{width:18},{width:25}];
+    ws5.columns = [{width:24},{width:32},{width:8},{width:16},{width:16},{width:15},{width:15},{width:8},{width:18},{width:25}];
     addBanner(ws5, 'GASTOS OPERATIVOS', 10, C.red);
 
     const expHdrs = ['Categoría','Concepto','Cant.','Valor Unitario','Valor Mensual','Mes Ini','Mes Fin','Meses','Valor Total','Notas'];
@@ -791,7 +775,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
           '', item.label,
           parseFloat(item.cantidad||1), parseFloat(item.valor_unitario||0),
           parseFloat(item.valor_mensual||0),
-          item.mes_inicio||1, item.mes_fin||projectMonths,
+          mesCell(item.mes_inicio||1), mesCell(item.mes_fin||projectMonths),
           item.meses||projectMonths,
           parseFloat(item.valor_total||0), item.notes||''
         ]);
@@ -820,33 +804,15 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     // ════════════════════════════════════════════════════════════
     // SHEET 6 — MENSUAL (month-by-month breakdown)
     // ════════════════════════════════════════════════════════════
-    const ws6 = wb.addWorksheet('Mensual', { properties:{ tabColor:{ argb:C.teal.slice(2) } } });
-    ws6.columns = [{width:8},{width:20},{width:20},{width:20},{width:20},{width:20},{width:20}];
-    addBanner(ws6, 'FLUJO MENSUAL DE COSTOS', 7, C.teal);
-
-    const monHdrs = ['Mes','Ingresos (c/IVA)','Nómina','Honorarios','Gastos Oper.','Total Egresos','Resultado Mes'];
-    const monHdrRow = ws6.addRow(monHdrs);
-    styleHeaderRow(ws6, monHdrRow.number, C.teal);
-    ws6.views = [{ state:'frozen', ySplit:4 }];
-
-    let cumIncome=0, cumPayroll=0, cumContractors=0, cumExpenses=0;
-    monthly.forEach((m,i)=>{
-      const resultado = m.income - m.total;
-      cumIncome+=m.income; cumPayroll+=m.payroll; cumContractors+=m.contractors; cumExpenses+=m.expenses;
-      const row = ws6.addRow([ m.month, m.income, m.payroll, m.contractors, m.expenses, m.total, resultado ]);
-      styleDataRow(ws6, row, i%2===1);
-      row.getCell(1).alignment=cen; row.getCell(1).font=colFont(C.gray2,true);
-      for (let col=2; col<=7; col++) { row.getCell(col).numFmt=cur; row.getCell(col).alignment=rgt; }
-      // Color resultado cell
-      row.getCell(7).fill=hdr(resultado>=0?C.greenL:C.redL);
-      row.getCell(7).font=colFont(resultado>=0?C.green:C.red, true);
-    });
-
-    const monTot = ws6.addRow(['TOTAL', cumIncome, cumPayroll, cumContractors, cumExpenses, cumPayroll+cumContractors+cumExpenses, cumIncome-(cumPayroll+cumContractors+cumExpenses)]);
-    monTot.eachCell({includeEmpty:true},c=>{c.fill=hdr(C.teal);c.font={bold:true,color:{argb:C.white},size:9,name:'Calibri'};c.border=thin(C.white);});
-    monTot.getCell(1).alignment=cen;
-    for (let col=2; col<=7; col++) { monTot.getCell(col).numFmt=cur; monTot.getCell(col).alignment=rgt; }
-    monTot.height=20;
+    // Matriz horizontal (una columna por mes, agrupada por año) con la estructura de cuentas de la ficha comité
+    try {
+      const { buildMatrix } = require('../services/budgetMatrix');
+      const { addMatrixSheet } = require('../services/budgetMatrixExcel');
+      const matrix = await buildMatrix(parseInt(pid));
+      const ws6 = addMatrixSheet(wb, matrix, 'planned', p, { sheetName: 'Mensual' });
+      ws6.properties.tabColor = { argb: C.teal.slice(2) };
+      wb.calcProperties.fullCalcOnLoad = true;
+    } catch (e) { console.error('Export budget Excel: hoja Mensual', e); }
 
     // ════════════════════════════════════════════════════════════
     // SHEET 7 — CUENTAS PUC (if configured)

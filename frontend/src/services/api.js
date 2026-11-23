@@ -133,6 +133,9 @@ export const budgetAPI = {
   trackingDeleteExtra: (projectId, id) => api.delete(`/budget/${projectId}/tracking/extra/${id}`),
   trackingExport: (projectId) => api.get(`/budget/${projectId}/tracking-export`, { responseType: 'blob' }),
   fichaExcel: (projectId) => api.get(`/budget/${projectId}/ficha/export-excel`, { responseType: 'blob' }),
+  // Matriz mensual (horizontal): planeado y ejecutado por mes con la estructura de cuentas
+  matrix: (projectId) => api.get(`/budget/${projectId}/matrix`),
+  matrixExcel: (projectId, modes) => api.get(`/budget/${projectId}/matrix/export-excel`, { params: modes ? { modes: modes.join(',') } : {}, responseType: 'blob' }),
 };
 
 export const teamAPI = {

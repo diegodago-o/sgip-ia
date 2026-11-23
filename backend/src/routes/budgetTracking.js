@@ -16,22 +16,8 @@ function validate(req, res) {
   return true;
 }
 
-async function getProjectMonths(projectId) {
-  const [rows] = await pool.execute('SELECT execution_term, execution_term_unit FROM projects WHERE id = ?', [projectId]);
-  if (rows.length === 0) return 12;
-  const p = rows[0];
-  if (p.execution_term_unit === 'meses') return p.execution_term || 12;
-  if (p.execution_term_unit === 'anos') return (p.execution_term || 1) * 12;
-  return Math.ceil((p.execution_term || 360) / 30);
-}
-
-function monthLabel(startDate, m) {
-  if (!startDate) return `Mes ${m}`;
-  const d = new Date(startDate);
-  d.setMonth(d.getMonth() + m - 1);
-  const names = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  return `${names[d.getMonth()]} ${d.getFullYear()}`;
-}
+// Plazo y etiquetas de mes ("Ago 2025") desde el calendario común del proyecto
+const { getProjectMonths, monthLabel, buildMonths } = require('../services/projectMonths');
 
 // ═══════════════════════════════════════════
 // GET - Overview (all months)
@@ -108,7 +94,7 @@ router.get('/:projectId/tracking', [param('projectId').isInt()], async (req, res
     }
 
     res.json({
-      data: months, project_months: pm,
+      data: months, project_months: pm, start_date: startDate || null, months_calendar: buildMonths(startDate, pm),
       baseline: baseline ? { id: baseline.id, version_number: baseline.version_number, implemented_at: baseline.implemented_at } : null,
       current_version: current ? { id: current.id, version_number: current.version_number, implemented_at: current.implemented_at } : null,
       totals: {
@@ -208,7 +194,7 @@ router.get('/:projectId/tracking/:mes', [param('projectId').isInt()], async (req
       });
     }
 
-    res.json({ data: { mes, label: monthLabel(startDate, mes), categories } });
+    res.json({ data: { mes, label: monthLabel(startDate, mes), full: require('../services/projectMonths').monthFull(startDate, mes), start_date: startDate || null, categories } });
   } catch (err) { console.error('Month detail:', err); res.status(500).json({ error: err.message }); }
 });
 

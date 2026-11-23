@@ -7,6 +7,20 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import BudgetFichaModal from './BudgetFichaModal';
+import MonthlyMatrix from './MonthlyMatrix';
+import { monthName, monthRange, monthOptions } from '../../utils/months';
+
+// Lista desplegable de meses del proyecto ("1 · Ago 2025"). allowEmpty: opción vacía (p. ej. mes fin = último mes).
+function MonthSelect({ value, onChange, startDate, projectMonths, allowEmpty = false, emptyLabel = '—', className = 'input-field', disabled = false }) {
+  return (
+    <select value={value ?? ''} onChange={e => onChange(e.target.value)} className={className} disabled={disabled}>
+      {allowEmpty && <option value="">{emptyLabel}</option>}
+      {monthOptions(startDate, projectMonths).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}
+// "Mes 1 a 12 · Ago 2025 – Jul 2026"
+const rangeText = (startDate, a, b) => { const na = monthName(startDate, a); return `Mes ${a} a ${b}${na ? ` · ${monthRange(startDate, a, b)}` : ''}`; };
 
 function fm(v) { return v != null ? new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(v) : '$0'; }
 const fd = x => x ? new Date(x).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' }) : '—';
@@ -43,7 +57,7 @@ const SUB_TABS = [
   { id:'contractors', label:'Honorarios', icon: Briefcase },
   { id:'expenses', label:'Gastos Oper.', icon: Building },
   { id:'puc', label:'Cuentas PUC', icon: Settings },
-  { id:'monthly', label:'Mensual', icon: BarChart3 },
+  { id:'monthly', label:'Flujo mensual', icon: LayoutGrid },
 ];
 
 // ═══ Reusable inline editor ═══
@@ -53,7 +67,7 @@ function InlineField({ value, onChange, type='text', placeholder='', className='
 }
 
 // ═══ INCOME TAB ═══
-function IncomeTab({ projectId, onUpdate, locked = false }) {
+function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, locked = false }) {
   const [schedule, setSchedule] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showGenerate, setShowGenerate] = useState(false);
@@ -195,7 +209,7 @@ function IncomeTab({ projectId, onUpdate, locked = false }) {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-brand-800 mb-1.5">Mes</label>
-                    <input type="number" value={newSched.mes} onChange={e=>setNewSched(d=>({...d,mes:e.target.value}))} className="input-field text-sm w-full text-center" min="1" placeholder="1"/>
+                    <MonthSelect value={newSched.mes} onChange={v=>setNewSched(d=>({...d,mes:v}))} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel="Sin mes" className="input-field text-sm w-full"/>
                   </div>
                 </div>
                 <div>
@@ -253,7 +267,7 @@ function IncomeTab({ projectId, onUpdate, locked = false }) {
           <div className="bg-white rounded-xl border border-surface-100 overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-surface-50 text-[10px] font-semibold text-surface-400 uppercase">
-                <th className="px-3 py-2 text-left">Tipo</th><th className="px-3 py-2 text-center w-16">Mes</th><th className="px-3 py-2 text-left">Descripción</th>
+                <th className="px-3 py-2 text-left">Tipo</th><th className="px-3 py-2 text-center w-24">Mes</th><th className="px-3 py-2 text-left">Descripción</th>
                 <th className="px-3 py-2 text-right">Sin IVA</th><th className="px-3 py-2 text-right">IVA</th><th className="px-3 py-2 text-right">Con IVA</th>
                 <th className="px-3 py-2 text-right text-amber-500">RF%</th><th className="px-3 py-2 text-right text-amber-500">ICA%</th>
                 <th className="px-3 py-2 text-center w-20">Estado</th><th className="w-12"></th>
@@ -273,11 +287,11 @@ function IncomeTab({ projectId, onUpdate, locked = false }) {
                               <option value="unico">Pago único</option>
                             </select>
                           </div>
-                          <div className="col-span-1">
+                          <div className="col-span-2">
                             <label className="block text-[10px] font-semibold text-brand-600 uppercase tracking-wide mb-1">Mes</label>
-                            <input type="number" value={editSchedData.mes||''} onChange={e=>setEditSchedData(d=>({...d,mes:e.target.value}))} className="input-field text-sm w-full text-center" min="1" placeholder="—"/>
+                            <MonthSelect value={editSchedData.mes||''} onChange={v=>setEditSchedData(d=>({...d,mes:v}))} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel="Sin mes" className="input-field text-sm w-full"/>
                           </div>
-                          <div className="col-span-5">
+                          <div className="col-span-4">
                             <label className="block text-[10px] font-semibold text-brand-600 uppercase tracking-wide mb-1">Descripción</label>
                             <input value={editSchedData.descripcion||''} onChange={e=>setEditSchedData(d=>({...d,descripcion:e.target.value}))} className="input-field text-sm w-full" placeholder="Ej: Pago mensual — Mes 1"/>
                           </div>
@@ -341,8 +355,10 @@ function IncomeTab({ projectId, onUpdate, locked = false }) {
                   <tr key={s.id} className={`group border-b border-surface-50 hover:bg-surface-50 ${locked?'':'cursor-pointer'} ${idx%2===1?'bg-surface-50/30':''}`}
                     onClick={()=>{if(locked)return;setEditSchedId(s.id);setEditSchedData({tipo_pago:s.tipo_pago,mes:s.mes,descripcion:s.descripcion||'',valor_sin_iva:parseFloat(s.valor_sin_iva)||0,estado:s.estado||'pendiente',aplica_iva:parseFloat(s.valor_iva||0)>0,retefuente_pct:s.retefuente_pct||0,reteica_pct:s.reteica_pct||0,reteiva_pct:s.reteiva_pct||0,gmf_pct:s.gmf_pct||0});}}>
                     <td className="px-3 py-2"><span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${s.tipo_pago==='mensual'?'bg-blue-100 text-blue-700':s.tipo_pago==='hito'?'bg-amber-100 text-amber-700':'bg-purple-100 text-purple-700'}`}>{s.tipo_pago==='mensual'?'Mensual':s.tipo_pago==='hito'?'Hito':'Único'}</span></td>
-                    <td className="px-3 py-2 text-center font-mono text-xs text-surface-600">{s.mes||'—'}</td>
-                    <td className="px-3 py-2 text-surface-700 text-xs">{s.descripcion||`Pago mes ${s.mes}`}</td>
+                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                      {s.mes ? <><span className="font-mono text-xs text-surface-700">{s.mes}</span>{monthName(startDate, s.mes) && <span className="block text-[10px] text-brand-600 font-medium">{monthName(startDate, s.mes)}</span>}</> : <span className="text-xs text-surface-400">—</span>}
+                    </td>
+                    <td className="px-3 py-2 text-surface-700 text-xs">{s.descripcion||(s.mes ? `Pago ${monthName(startDate, s.mes) || 'mes ' + s.mes}` : 'Pago')}</td>
                     <td className="px-3 py-2 text-right font-mono text-xs">{fm(s.valor_sin_iva)}</td>
                     <td className="px-3 py-2 text-right font-mono text-xs text-surface-400">{fm(s.valor_iva)}</td>
                     <td className="px-3 py-2 text-right font-mono text-xs font-semibold text-brand-700">{fm(s.valor_con_iva)}</td>
@@ -378,7 +394,7 @@ function IncomeTab({ projectId, onUpdate, locked = false }) {
 }
 
 // ═══ PAYROLL TAB ═══
-function PayrollTab({ projectId, projectMonths, onUpdate, locked = false }) {
+function PayrollTab({ projectId, projectMonths, startDate = null, onUpdate, locked = false }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -416,7 +432,7 @@ function PayrollTab({ projectId, projectMonths, onUpdate, locked = false }) {
               <tr key={item.id} className="group border-b border-surface-50 hover:bg-surface-50">
                 <td className="px-3 py-2.5">
                   <p className="font-medium text-brand-900">{item.cargo}</p>
-                  <p className="text-[10px] text-surface-400">Mes {item.mes_inicio} a {item.mes_fin||projectMonths} | Prestaciones: {((parseFloat(item.pct_prima)+parseFloat(item.pct_vacaciones)+parseFloat(item.pct_cesantias)+parseFloat(item.pct_int_cesantias)+parseFloat(item.pct_arl)+parseFloat(item.pct_pension)+parseFloat(item.pct_ccf)+parseFloat(item.pct_icbf)+parseFloat(item.pct_sena)+parseFloat(item.pct_salud))).toFixed(1)}%</p>
+                  <p className="text-[10px] text-surface-400">{rangeText(startDate, item.mes_inicio, item.mes_fin||projectMonths)} | Prestaciones: {((parseFloat(item.pct_prima)+parseFloat(item.pct_vacaciones)+parseFloat(item.pct_cesantias)+parseFloat(item.pct_int_cesantias)+parseFloat(item.pct_arl)+parseFloat(item.pct_pension)+parseFloat(item.pct_ccf)+parseFloat(item.pct_icbf)+parseFloat(item.pct_sena)+parseFloat(item.pct_salud))).toFixed(1)}%</p>
                 </td>
                 <td className="px-3 py-2.5 text-center">{item.cantidad}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs">{fm(base)}</td>
@@ -451,12 +467,12 @@ function PayrollTab({ projectId, projectMonths, onUpdate, locked = false }) {
       </div>
       {!locked && <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar empleado</button></div>}
 
-      {modal && <PayrollModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
+      {modal && <PayrollModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} startDate={startDate} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
     </div>
   );
 }
 
-function PayrollModal({ entry, projectId, projectMonths, onClose, onSaved }) {
+function PayrollModal({ entry, projectId, projectMonths, startDate = null, onClose, onSaved }) {
   const isEdit = entry?.id;
   const [form, setForm] = useState({
     cargo: entry?.cargo||'', cantidad: entry?.cantidad||1, salario_base: entry?.salario_base||'', aux_transporte: entry?.aux_transporte||0,
@@ -490,8 +506,8 @@ function PayrollModal({ entry, projectId, projectMonths, onClose, onSaved }) {
             <div><label className="block text-sm font-medium text-brand-800 mb-1">Aux. Transporte</label><input type="number" value={form.aux_transporte} onChange={set('aux_transporte')} className="input-field"/></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes inicio</label><input type="number" value={form.mes_inicio} onChange={set('mes_inicio')} min="1" max={projectMonths} className="input-field"/></div>
-            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes fin <span className="text-surface-400 text-xs">(vacío = todo)</span></label><input type="number" value={form.mes_fin} onChange={set('mes_fin')} min="1" max={projectMonths} className="input-field" placeholder={projectMonths}/></div>
+            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes inicio</label><MonthSelect value={form.mes_inicio} onChange={v=>setForm(f=>({...f,mes_inicio:v}))} startDate={startDate} projectMonths={projectMonths}/></div>
+            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes fin <span className="text-surface-400 text-xs">(vacío = todo)</span></label><MonthSelect value={form.mes_fin} onChange={v=>setForm(f=>({...f,mes_fin:v}))} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel={`Hasta el último mes (${projectMonths})`}/></div>
           </div>
 
           <div>
@@ -523,7 +539,7 @@ function PayrollModal({ entry, projectId, projectMonths, onClose, onSaved }) {
 }
 
 // ═══ CONTRACTORS TAB ═══
-function ContractorsTab({ projectId, projectMonths, onUpdate, locked = false }) {
+function ContractorsTab({ projectId, projectMonths, startDate = null, onUpdate, locked = false }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -554,7 +570,7 @@ function ContractorsTab({ projectId, projectMonths, onUpdate, locked = false }) 
           <tbody>
             {items.map(item=>(
               <tr key={item.id} className="group border-b border-surface-50 hover:bg-surface-50">
-                <td className="px-3 py-2.5"><p className="font-medium text-brand-900">{item.cargo}</p><p className="text-[10px] text-surface-400">Mes {item.mes_inicio} a {item.mes_fin||projectMonths}</p></td>
+                <td className="px-3 py-2.5"><p className="font-medium text-brand-900">{item.cargo}</p><p className="text-[10px] text-surface-400">{rangeText(startDate, item.mes_inicio, item.mes_fin||projectMonths)}</p></td>
                 <td className="px-3 py-2.5 text-center">{item.cantidad}</td>
                 <td className="px-3 py-2.5 text-xs text-surface-500">{TC[item.tipo_contrato]||item.tipo_contrato}</td>
                 <td className="px-3 py-2.5 text-xs text-surface-500">{arlLabel(item)}</td>
@@ -580,12 +596,12 @@ function ContractorsTab({ projectId, projectMonths, onUpdate, locked = false }) 
       </div>
       {!locked && <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar contratista</button></div>}
 
-      {modal && <ContractorModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
+      {modal && <ContractorModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} startDate={startDate} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
     </div>
   );
 }
 
-function ContractorModal({ entry, projectId, projectMonths, onClose, onSaved }) {
+function ContractorModal({ entry, projectId, projectMonths, startDate = null, onClose, onSaved }) {
   const isEdit = entry?.id;
   const [form, setForm] = useState({
     cargo: entry?.cargo||'', cantidad: entry?.cantidad||1, tipo_contrato: entry?.tipo_contrato||'mensual',
@@ -622,8 +638,8 @@ function ContractorModal({ entry, projectId, projectMonths, onClose, onSaved }) 
           {form.tipo_contrato==='por_productos' && <div className="grid grid-cols-2 gap-3"><div><label className="block text-sm font-medium text-brand-800 mb-1">Valor Producto</label><input type="number" value={form.valor_producto} onChange={set('valor_producto')} className="input-field"/></div><div><label className="block text-sm font-medium text-brand-800 mb-1">Cant. Productos</label><input type="number" value={form.cantidad_productos} onChange={set('cantidad_productos')} className="input-field"/></div></div>}
           <div className="grid grid-cols-3 gap-3">
             <div><label className="block text-sm font-medium text-brand-800 mb-1">ARL Nivel</label><select value={form.arl_nivel} onChange={set('arl_nivel')} className="input-field">{ARL_LEVELS.map(a=><option key={a.v} value={a.v}>{a.l}</option>)}</select></div>
-            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes inicio</label><input type="number" value={form.mes_inicio} onChange={set('mes_inicio')} min="1" max={projectMonths} className="input-field"/></div>
-            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes fin</label><input type="number" value={form.mes_fin} onChange={set('mes_fin')} min="1" max={projectMonths} className="input-field" placeholder={projectMonths}/></div>
+            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes inicio</label><MonthSelect value={form.mes_inicio} onChange={v=>setForm(f=>({...f,mes_inicio:v}))} startDate={startDate} projectMonths={projectMonths}/></div>
+            <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes fin</label><MonthSelect value={form.mes_fin} onChange={v=>setForm(f=>({...f,mes_fin:v}))} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel={`Hasta el último mes (${projectMonths})`}/></div>
           </div>
           <div className="flex justify-end gap-3 pt-2"><button type="button" onClick={onClose} className="btn-ghost">Cancelar</button><button type="submit" disabled={saving} className="btn-primary flex items-center gap-2">{saving?<Loader2 className="w-4 h-4 animate-spin"/>:<Save className="w-4 h-4"/>} {isEdit?'Guardar':'Agregar'}</button></div>
         </form>
@@ -633,7 +649,7 @@ function ContractorModal({ entry, projectId, projectMonths, onClose, onSaved }) 
 }
 
 // ═══ MODAL DE GASTO ═══
-function ExpenseModal({ projectId, projectMonths, category, item, onSave, onClose }) {
+function ExpenseModal({ projectId, projectMonths, startDate = null, category, item, onSave, onClose }) {
   const isEdit = !!item;
   const EMPTY = { label:'', cantidad:1, valor_unitario:'', mes_inicio:1, mes_fin:'' };
   const [form, setForm] = useState(isEdit ? {
@@ -726,27 +742,18 @@ function ExpenseModal({ projectId, projectMonths, category, item, onSave, onClos
           <div>
             <label className="block text-xs font-semibold text-brand-700 mb-1.5 uppercase tracking-wide">
               Período de aplicación
-              <span className="ml-2 text-[10px] normal-case font-normal text-surface-400">(proyecto: {projectMonths} meses)</span>
+              <span className="ml-2 text-[10px] normal-case font-normal text-surface-400">(proyecto: {projectMonths} meses{monthName(startDate, 1) ? `, ${monthRange(startDate, 1, projectMonths)}` : ''})</span>
             </label>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] text-surface-400 mb-1">Mes inicio</label>
-                <input
-                  type="number" min="1" max={projectMonths}
-                  value={form.mes_inicio}
-                  onChange={e => set('mes_inicio')(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm border border-surface-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-300 focus:border-brand-400 text-center font-mono"
-                />
+                <MonthSelect value={form.mes_inicio} onChange={set('mes_inicio')} startDate={startDate} projectMonths={projectMonths}
+                  className="w-full px-3 py-2.5 text-sm border border-surface-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-300 focus:border-brand-400 bg-white" />
               </div>
               <div>
                 <label className="block text-[10px] text-surface-400 mb-1">Mes fin <span className="text-surface-300">(vacío = último mes)</span></label>
-                <input
-                  type="number" min="1" max={projectMonths}
-                  value={form.mes_fin}
-                  onChange={e => set('mes_fin')(e.target.value)}
-                  placeholder={String(projectMonths)}
-                  className="w-full px-3 py-2.5 text-sm border border-surface-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-300 focus:border-brand-400 text-center font-mono"
-                />
+                <MonthSelect value={form.mes_fin} onChange={set('mes_fin')} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel={`Hasta el último mes (${projectMonths})`}
+                  className="w-full px-3 py-2.5 text-sm border border-surface-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-300 focus:border-brand-400 bg-white" />
               </div>
             </div>
           </div>
@@ -788,7 +795,7 @@ function ExpenseModal({ projectId, projectMonths, category, item, onSave, onClos
 }
 
 // ═══ EXPENSES TAB ═══
-function ExpensesTab({ projectId, projectMonths, onUpdate, locked = false }) {
+function ExpensesTab({ projectId, projectMonths, startDate = null, onUpdate, locked = false }) {
   const [items,   setItems]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal,   setModal]   = useState(null); // null | { category, item? }
@@ -860,8 +867,8 @@ function ExpensesTab({ projectId, projectMonths, onUpdate, locked = false }) {
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-surface-500">{item.cantidad}</td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-surface-600">{fm(item.valor_unitario)}</td>
                         <td className="px-3 py-2.5 text-center">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-surface-100 rounded-full text-[10px] text-surface-500 font-mono">
-                            M{item.mes_inicio}–M{item.mes_fin || projectMonths}
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-surface-100 rounded-full text-[10px] text-surface-500 font-mono whitespace-nowrap" title={rangeText(startDate, item.mes_inicio, item.mes_fin || projectMonths)}>
+                            {monthName(startDate, 1) ? monthRange(startDate, item.mes_inicio, item.mes_fin || projectMonths) : `M${item.mes_inicio}–M${item.mes_fin || projectMonths}`}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs text-brand-600">{fm(item.valor_mensual)}</td>
@@ -888,6 +895,7 @@ function ExpensesTab({ projectId, projectMonths, onUpdate, locked = false }) {
         <ExpenseModal
           projectId={projectId}
           projectMonths={projectMonths}
+          startDate={startDate}
           category={modal.category}
           item={modal.item || null}
           onSave={handleSave}
@@ -898,10 +906,11 @@ function ExpensesTab({ projectId, projectMonths, onUpdate, locked = false }) {
   );
 }
 
-// ═══ MONTHLY TAB ═══
-function MonthlyTab({ projectId }) {
+// ═══ FLUJO MENSUAL (matriz horizontal + gráfico de egresos) ═══
+function MonthlyTab({ projectId, startDate = null }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState('matrix');
 
   useEffect(()=>{
     budgetAPI.monthly(projectId).then(({data})=>setData(data.data)).catch(()=>{}).finally(()=>setLoading(false));
@@ -910,37 +919,40 @@ function MonthlyTab({ projectId }) {
   if(loading) return <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-brand-500"/></div>;
   if(data.length===0) return <p className="text-center py-8 text-surface-400 text-sm">Agregue personal o gastos para ver la proyección mensual</p>;
 
-  const chartData = data.map(m=>({name:`M${m.month}`, Nómina:m.payroll, Honorarios:m.contractors, Gastos:m.expenses, Total:m.total}));
+  const chartData = data.map(m=>({name:m.label || `M${m.month}`, Nómina:m.payroll, Honorarios:m.contractors, Gastos:m.expenses, Total:m.total}));
   const grandTotal = data.reduce((s,m)=>s+m.total,0);
 
   return (
     <div className="space-y-4">
-      <div className="p-3 bg-surface-50 rounded-lg text-center">
-        <p className="text-xs text-surface-400 uppercase tracking-wide mb-1">Total Proyectado ({data.length} meses)</p>
-        <p className="text-2xl font-display font-bold text-brand-900">{fm(grandTotal)}</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-bold text-brand-900">Flujo mensual del presupuesto</h4>
+          <p className="text-xs text-surface-400">Ingresos, gastos por ítem y resultado (UC, UD, UR) mes a mes, en horizontal. Egresos proyectados: <b className="text-brand-800">{fm(grandTotal)}</b> en {data.length} meses{monthName(startDate, 1) ? ` (${monthRange(startDate, 1, data.length)})` : ''}.</p>
+        </div>
+        <div className="flex gap-1 bg-surface-100 rounded-lg p-0.5 flex-shrink-0">
+          <button onClick={()=>setView('matrix')} className={`px-3 py-1 text-xs rounded-md transition-all ${view==='matrix'?'bg-white shadow text-brand-700 font-medium':'text-surface-500'}`}>Matriz</button>
+          <button onClick={()=>setView('chart')} className={`px-3 py-1 text-xs rounded-md transition-all ${view==='chart'?'bg-white shadow text-brand-700 font-medium':'text-surface-500'}`}>Gráfico</button>
+        </div>
       </div>
 
-      <ResponsiveContainer width="100%" height={280}>
-        <BarChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0"/>
-          <XAxis dataKey="name" tick={{fontSize:11, fill:'#94A3B8'}}/>
-          <YAxis tick={{fontSize:11, fill:'#94A3B8'}} tickFormatter={v=>v>=1e6?`${(v/1e6).toFixed(0)}M`:`${(v/1e3).toFixed(0)}K`}/>
-          <Tooltip formatter={v=>fm(v)} contentStyle={{backgroundColor:'#0A1F3A',border:'none',borderRadius:'8px',color:'#fff',fontSize:'12px'}}/>
-          <Legend wrapperStyle={{fontSize:'12px'}}/>
-          <Bar dataKey="Nómina" fill="#3B82F6" stackId="a" radius={[0,0,0,0]}/>
-          <Bar dataKey="Honorarios" fill="#8B5CF6" stackId="a"/>
-          <Bar dataKey="Gastos" fill="#F59E0B" stackId="a" radius={[4,4,0,0]}/>
-        </BarChart>
-      </ResponsiveContainer>
+      {view==='matrix' && <MonthlyMatrix projectId={projectId} modes={['planned']} />}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead><tr className="bg-surface-50"><th className="px-2 py-1.5 text-left">Mes</th><th className="px-2 py-1.5 text-right">Nómina</th><th className="px-2 py-1.5 text-right">Honorarios</th><th className="px-2 py-1.5 text-right">Gastos</th><th className="px-2 py-1.5 text-right font-bold">Total</th></tr></thead>
-          <tbody>{data.map(m=>(
-            <tr key={m.month} className="border-b border-surface-50"><td className="px-2 py-1.5 font-medium">Mes {m.month}</td><td className="px-2 py-1.5 text-right font-mono">{fm(m.payroll)}</td><td className="px-2 py-1.5 text-right font-mono">{fm(m.contractors)}</td><td className="px-2 py-1.5 text-right font-mono">{fm(m.expenses)}</td><td className="px-2 py-1.5 text-right font-mono font-bold">{fm(m.total)}</td></tr>
-          ))}</tbody>
-        </table>
-      </div>
+      {view==='chart' && (
+        <div className="bg-white rounded-xl border border-surface-100 p-4">
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0"/>
+              <XAxis dataKey="name" tick={{fontSize:11, fill:'#94A3B8'}}/>
+              <YAxis tick={{fontSize:11, fill:'#94A3B8'}} tickFormatter={v=>v>=1e6?`${(v/1e6).toFixed(0)}M`:`${(v/1e3).toFixed(0)}K`}/>
+              <Tooltip formatter={v=>fm(v)} contentStyle={{backgroundColor:'#0A1F3A',border:'none',borderRadius:'8px',color:'#fff',fontSize:'12px'}}/>
+              <Legend wrapperStyle={{fontSize:'12px'}}/>
+              <Bar dataKey="Nómina" fill="#3B82F6" stackId="a" radius={[0,0,0,0]}/>
+              <Bar dataKey="Honorarios" fill="#8B5CF6" stackId="a"/>
+              <Bar dataKey="Gastos" fill="#F59E0B" stackId="a" radius={[4,4,0,0]}/>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </div>
   );
 }
@@ -1339,6 +1351,7 @@ export default function BudgetPanel({ projectId, perms = {} }) {
   const s = summary;
   const margenColor = s.margen >= 0 ? 'text-blue-700' : 'text-red-700';
   const pm = s.project_months || 12;
+  const startDate = s.start_date || null;
 
   return (
     <div className="space-y-4">
@@ -1362,7 +1375,11 @@ export default function BudgetPanel({ projectId, perms = {} }) {
         <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100"><p className="text-[10px] text-emerald-600 font-semibold uppercase mb-0.5">Ingresos</p><p className="text-lg font-display font-bold text-emerald-700">{fm(s.total_ingresos)}</p></div>
         <div className="p-3 bg-red-50 rounded-lg border border-red-100"><p className="text-[10px] text-red-600 font-semibold uppercase mb-0.5">Egresos</p><p className="text-lg font-display font-bold text-red-700">{fm(s.total_egresos)}</p></div>
         <div className={`p-3 rounded-lg border ${s.margen>=0?'bg-blue-50 border-blue-100':'bg-red-50 border-red-200'}`}><p className={`text-[10px] font-semibold uppercase mb-0.5 ${margenColor}`}>Margen ({s.margen_pct.toFixed(1)}%)</p><p className={`text-lg font-display font-bold ${margenColor}`}>{fm(s.margen)}</p></div>
-        <div className="p-3 bg-surface-50 rounded-lg border border-surface-100"><p className="text-[10px] text-surface-500 font-semibold uppercase mb-0.5">Plazo</p><p className="text-lg font-display font-bold text-brand-900">{pm} meses</p></div>
+        <div className="p-3 bg-surface-50 rounded-lg border border-surface-100" title={startDate ? `Mes 1 = ${monthName(startDate, 1)} (fecha de inicio ${fd(startDate)})` : 'El proyecto no tiene fecha de inicio: los meses se muestran como Mes 1, Mes 2...'}>
+          <p className="text-[10px] text-surface-500 font-semibold uppercase mb-0.5">Plazo</p>
+          <p className="text-lg font-display font-bold text-brand-900">{pm} meses</p>
+          {startDate ? <p className="text-[10px] text-brand-600 font-medium">{monthRange(startDate, 1, pm)}</p> : <p className="text-[10px] text-amber-600 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> Sin fecha de inicio</p>}
+        </div>
       </div>
 
       {/* Línea base: estado y acciones */}
@@ -1382,12 +1399,12 @@ export default function BudgetPanel({ projectId, perms = {} }) {
       {/* Tab content */}
       <div>
         {subTab==='resultado' && <FinancialSummaryTab projectId={projectId} perms={perms}/>}
-        {subTab==='ingresos' && <IncomeTab projectId={projectId} onUpdate={load} locked={locked}/>}
-        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
-        {subTab==='contractors' && <ContractorsTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
-        {subTab==='expenses' && <ExpensesTab projectId={projectId} projectMonths={pm} onUpdate={load} locked={locked}/>}
+        {subTab==='ingresos' && <IncomeTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
+        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
+        {subTab==='contractors' && <ContractorsTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
+        {subTab==='expenses' && <ExpensesTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
         {subTab==='puc' && <PUCTab projectId={projectId} perms={perms}/>}
-        {subTab==='monthly' && <MonthlyTab projectId={projectId}/>}
+        {subTab==='monthly' && <MonthlyTab projectId={projectId} startDate={startDate}/>}
       </div>
     </div>
   );

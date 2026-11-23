@@ -5,6 +5,8 @@ import {
   TrendingUp, TrendingDown, CheckCircle2, X, BarChart3, ArrowLeft, Plus, Trash2, Download, Lock, Info,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import MonthlyMatrix from '../budget/MonthlyMatrix';
+import { monthRange } from '../../utils/months';
 
 function fm(v) { return v != null ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(v) : '$0'; }
 function fmShort(v) {
@@ -23,7 +25,8 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState(null); // null = overview, number = detail
-  const [viewMode, setViewMode] = useState('table');
+  const [viewMode, setViewMode] = useState(() => { try { return localStorage.getItem('sgip_tracking_view') || 'matrix'; } catch { return 'matrix'; } });
+  const changeView = v => { setViewMode(v); try { localStorage.setItem('sgip_tracking_view', v); } catch {} };
   const [toast, setToast] = useState(null);
   const [exporting, setExporting] = useState(false);
 
@@ -143,24 +146,30 @@ export default function BudgetTrackingPanel({ projectId, perms = {} }) {
         <div className="p-3 bg-surface-50 rounded-lg border border-surface-100">
           <p className="text-[10px] text-surface-500 font-semibold uppercase">Progreso</p>
           <p className="text-lg font-display font-bold text-brand-900">{months.filter(m => m.tiene_datos).length}/{project_months} meses</p>
+          {overview.start_date && <p className="text-[10px] text-brand-600 font-medium">{monthRange(overview.start_date, 1, project_months)}</p>}
         </div>
       </div>
 
       {/* View toggle + export */}
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-surface-400">Haga clic en un mes para ver y registrar el detalle por ítem</p>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-xs text-surface-400">{viewMode === 'matrix' ? 'Haga clic en la cabecera de un mes para ver y registrar el detalle por ítem' : 'Haga clic en un mes para ver y registrar el detalle por ítem'}</p>
         <div className="flex items-center gap-2">
-          <button onClick={exportExcel} disabled={exporting}
+          <button onClick={exportExcel} disabled={exporting} title="Excel del seguimiento (resumen y una hoja por mes)"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
             {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
             Exportar Excel
           </button>
           <div className="flex gap-1 bg-surface-100 rounded-lg p-0.5">
-            <button onClick={() => setViewMode('table')} className={`px-3 py-1 text-xs rounded-md transition-all ${viewMode === 'table' ? 'bg-white shadow text-brand-700 font-medium' : 'text-surface-500'}`}>Tabla</button>
-            <button onClick={() => setViewMode('chart')} className={`px-3 py-1 text-xs rounded-md transition-all ${viewMode === 'chart' ? 'bg-white shadow text-brand-700 font-medium' : 'text-surface-500'}`}>Gráfico</button>
+            <button onClick={() => changeView('matrix')} className={`px-3 py-1 text-xs rounded-md transition-all ${viewMode === 'matrix' ? 'bg-white shadow text-brand-700 font-medium' : 'text-surface-500'}`}>Matriz</button>
+            <button onClick={() => changeView('table')} className={`px-3 py-1 text-xs rounded-md transition-all ${viewMode === 'table' ? 'bg-white shadow text-brand-700 font-medium' : 'text-surface-500'}`}>Tabla</button>
+            <button onClick={() => changeView('chart')} className={`px-3 py-1 text-xs rounded-md transition-all ${viewMode === 'chart' ? 'bg-white shadow text-brand-700 font-medium' : 'text-surface-500'}`}>Gráfico</button>
           </div>
         </div>
       </div>
+
+      {viewMode === 'matrix' && (
+        <MonthlyMatrix projectId={projectId} modes={['executed', 'planned', 'variance']} defaultMode="executed" onMonthClick={m => setSelectedMonth(m)} />
+      )}
 
       {viewMode === 'chart' && (
         <div className="bg-white rounded-xl border border-surface-100 p-4">
@@ -386,8 +395,8 @@ function MonthDetail({ projectId, mes, perms, onBack, toast, setToast }) {
             <ArrowLeft className="w-4 h-4 text-surface-600" />
           </button>
           <div>
-            <h3 className="font-display font-bold text-brand-900 text-lg">{detail.label}</h3>
-            <p className="text-xs text-surface-400">Seguimiento ítem por ítem — Mes {mes}</p>
+            <h3 className="font-display font-bold text-brand-900 text-lg">{detail.full || detail.label}</h3>
+            <p className="text-xs text-surface-400">Seguimiento ítem por ítem del mes {mes} del proyecto{detail.start_date ? ` (${detail.label})` : ''}</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -531,7 +540,7 @@ function MonthDetail({ projectId, mes, perms, onBack, toast, setToast }) {
 
       {/* Total */}
       <div className="bg-surface-800 text-white rounded-xl p-4 flex items-center justify-between">
-        <span className="font-bold text-sm">TOTAL MES {mes}</span>
+        <span className="font-bold text-sm">TOTAL {(detail.full || `MES ${mes}`).toUpperCase()}</span>
         <div className="flex items-center gap-6 text-xs">
           <span>Planeado: <span className="font-mono font-bold">{fm(totalPlan)}</span></span>
           <span>Ejecutado: <span className="font-mono font-bold">{fm(totalExec)}</span></span>

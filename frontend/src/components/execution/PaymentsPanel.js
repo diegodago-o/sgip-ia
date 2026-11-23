@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { paymentsAPI, budgetAPI } from '../../services/api';
 import { Plus, Edit2, Trash2, X, Save, Loader2, DollarSign, Calculator, Link } from 'lucide-react';
+import { monthFull, monthName } from '../../utils/months';
 
 const ST = { borrador: { l: 'Borrador', bg: 'bg-slate-100', t: 'text-slate-600' }, presentado: { l: 'Presentado', bg: 'bg-blue-100', t: 'text-blue-700' }, en_revision: { l: 'En revisión', bg: 'bg-amber-100', t: 'text-amber-700' }, aprobado: { l: 'Aprobado', bg: 'bg-emerald-100', t: 'text-emerald-700' }, pagado: { l: 'Pagado', bg: 'bg-green-100', t: 'text-green-700' }, rechazado: { l: 'Rechazado', bg: 'bg-red-100', t: 'text-red-700' } };
 const TYPES = { anticipo: 'Anticipo', corte_mensual: 'Corte mensual', corte_parcial: 'Corte parcial', pago_final: 'Pago final', otro: 'Otro' };
@@ -29,6 +30,7 @@ function PayModal({ item, projectId, onClose, onSaved }) {
   });
   const [saving, setSaving] = useState(false);
   const [scheduleItems, setScheduleItems] = useState([]);
+  const [startDate, setStartDate] = useState(null); // fecha de inicio del proyecto para nombrar los meses del flujo
   const set = f => e => setForm(d => ({ ...d, [f]: e.target.value }));
 
   // Load available schedule items (only when creating, not editing)
@@ -37,6 +39,7 @@ function PayModal({ item, projectId, onClose, onSaved }) {
     budgetAPI.incomeScheduleUnlinked(projectId)
       .then(r => setScheduleItems(r.data.data || []))
       .catch(() => {});
+    budgetAPI.summary(projectId).then(r => setStartDate(r.data?.data?.start_date || null)).catch(() => {});
   }, [isEdit, projectId]);
 
   const handleScheduleSelect = (schedId) => {
@@ -52,7 +55,7 @@ function PayModal({ item, projectId, onClose, onSaved }) {
       reteica_pct: parseFloat(sched.reteica_pct) || 0,
       reteiva_pct: parseFloat(sched.reteiva_pct) || 0,
       gmf_pct: parseFloat(sched.gmf_pct) || 0,
-      concept: d.concept || sched.descripcion || `Pago ${sched.tipo_pago} ${sched.mes ? 'mes '+sched.mes : ''}`.trim(),
+      concept: d.concept || sched.descripcion || `Pago ${sched.tipo_pago} ${sched.mes ? (monthName(startDate, sched.mes) || 'mes ' + sched.mes) : ''}`.trim(),
     }));
   };
 
@@ -106,7 +109,7 @@ function PayModal({ item, projectId, onClose, onSaved }) {
                 <option value="">— Sin vincular (pago manual) —</option>
                 {scheduleItems.map(s => (
                   <option key={s.id} value={s.id}>
-                    {s.tipo_pago === 'mensual' ? `Mes ${s.mes}` : s.tipo_pago === 'unico' ? 'Pago único' : 'Hito'} — {s.descripcion || `Pago mes ${s.mes}`} — {fmtM(s.valor_con_iva || s.valor_sin_iva)}
+                    {s.tipo_pago === 'mensual' ? monthFull(startDate, s.mes) : s.tipo_pago === 'unico' ? 'Pago único' : `Hito${s.mes ? ' · ' + monthFull(startDate, s.mes) : ''}`} — {s.descripcion || `Pago ${monthName(startDate, s.mes) || 'mes ' + s.mes}`} — {fmtM(s.valor_con_iva || s.valor_sin_iva)}
                   </option>
                 ))}
               </select>

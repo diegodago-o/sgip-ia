@@ -14,6 +14,7 @@ function validate(req, res) {
 
 const { ARL_RATES, arlPctFor, calcPayroll, calcContractor, calcExpense, getProjectMonths } = require('../services/budgetCalc');
 const { assertBudgetEditable } = require('../services/budgetVersions');
+const { getProjectCalendar, monthLabel } = require('../services/projectMonths');
 
 // Con línea base aprobada (o en aprobación) el presupuesto solo cambia por control de cambios.
 const BUDGET_TABLES = /^\/\d+\/(income|payroll|contractors|expenses|income-schedule)(\/|$)/;
@@ -30,7 +31,8 @@ router.get('/:projectId/summary', [param('projectId').isInt()], async (req, res)
   if (!validate(req, res)) return;
   try {
     const pid = req.params.projectId;
-    const pm = await getProjectMonths(pid);
+    const cal = await getProjectCalendar(pid);
+    const pm = cal.project_months;
 
     const [income] = await pool.execute('SELECT COALESCE(SUM(valor_con_iva),0) as total FROM budget_income_schedule WHERE project_id = ?', [pid]);
     const [payroll] = await pool.execute('SELECT COALESCE(SUM(costo_total),0) as total, COUNT(*) as count FROM budget_payroll WHERE project_id = ?', [pid]);
@@ -56,6 +58,7 @@ router.get('/:projectId/summary', [param('projectId').isInt()], async (req, res)
       data: {
         initialized,
         project_months: pm,
+        start_date: cal.start_date, current_month: cal.current_month, months: cal.months,
         total_ingresos: totalIngresos,
         total_payroll: totalPayroll, payroll_count: payroll[0].count,
         total_contractors: totalContractors, contractors_count: contractors[0].count,
@@ -361,7 +364,8 @@ router.get('/:projectId/monthly', [param('projectId').isInt()], async (req, res)
   if (!validate(req, res)) return;
   try {
     const pid = req.params.projectId;
-    const pm = await getProjectMonths(pid);
+    const cal = await getProjectCalendar(pid);
+    const pm = cal.project_months;
     const monthly = [];
 
     for (let m = 1; m <= pm; m++) {
@@ -379,7 +383,7 @@ router.get('/:projectId/monthly', [param('projectId').isInt()], async (req, res)
       );
 
       monthly.push({
-        month: m,
+        month: m, label: cal.months[m - 1]?.label || `Mes ${m}`,
         payroll: parseFloat(payroll[0].total),
         contractors: parseFloat(contractors[0].total),
         expenses: parseFloat(expenses[0].total),
@@ -387,7 +391,7 @@ router.get('/:projectId/monthly', [param('projectId').isInt()], async (req, res)
       });
     }
 
-    res.json({ data: monthly, project_months: pm });
+    res.json({ data: monthly, project_months: pm, start_date: cal.start_date, months: cal.months });
   } catch (err) { console.error('Monthly:', err); res.status(500).json({ error: 'Error' }); }
 });
 
@@ -493,7 +497,8 @@ router.get('/:projectId/income-schedule/unlinked', [param('projectId').isInt()],
 router.post('/:projectId/income-schedule/generate', async (req, res) => {
   try {
     const pid = req.params.projectId;
-    const pm = await getProjectMonths(parseInt(pid));
+    const cal = await getProjectCalendar(parseInt(pid));
+    const pm = cal.project_months;
     const { valor_mensual_sin_iva, tipo_pago, aplica_iva,
             retefuente_pct, reteica_pct, reteiva_pct, gmf_pct } = req.body;
     const aplicaIva = aplica_iva !== false && aplica_iva !== 'false' && aplica_iva !== 0;
@@ -517,7 +522,7 @@ router.post('/:projectId/income-schedule/generate', async (req, res) => {
              (project_id, tipo_pago, mes, descripcion, valor_sin_iva, valor_iva, valor_con_iva,
               sort_order, retefuente_pct, reteica_pct, reteiva_pct, gmf_pct)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [pid, 'mensual', m, `Pago mensual - Mes ${m}`, sinIva, iva, sinIva + iva, m,
+          [pid, 'mensual', m, `Pago mensual - ${monthLabel(cal.start_date, m)}`, sinIva, iva, sinIva + iva, m,
            rfPct, ricaPct, rivaPct, gPct]
         );
       }

@@ -132,6 +132,7 @@ export const budgetAPI = {
   trackingAddExtra: (projectId, mes, data) => api.post(`/budget/${projectId}/tracking/${mes}/extra`, data),
   trackingDeleteExtra: (projectId, id) => api.delete(`/budget/${projectId}/tracking/extra/${id}`),
   trackingExport: (projectId) => api.get(`/budget/${projectId}/tracking-export`, { responseType: 'blob' }),
+  fichaExcel: (projectId) => api.get(`/budget/${projectId}/ficha/export-excel`, { responseType: 'blob' }),
 };
 
 export const teamAPI = {

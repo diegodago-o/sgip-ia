@@ -31,6 +31,17 @@ router.get('/:projectId/ficha', [param('projectId').isInt()], async (req, res) =
   catch (e) { fail(res, e); }
 });
 
+// Ficha comité en Excel (misma estructura, celdas cambiadas resaltadas, hoja de diferencias)
+router.get('/:projectId/ficha/export-excel', [param('projectId').isInt()], async (req, res) => {
+  if (!validate(req, res)) return;
+  try {
+    const { buffer, filename } = await require('../services/budgetFichaExcel').buildFichaWorkbook(parseInt(req.params.projectId));
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (e) { fail(res, e); }
+});
+
 router.get('/:projectId/versions/:id', [param('projectId').isInt(), param('id').isInt()], async (req, res) => {
   if (!validate(req, res)) return;
   try {

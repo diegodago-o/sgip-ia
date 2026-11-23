@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { budgetAPI } from '../../services/api';
-import { X, Loader2, LayoutGrid, AlertTriangle, Printer } from 'lucide-react';
+import { X, Loader2, LayoutGrid, AlertTriangle, Printer, FileSpreadsheet } from 'lucide-react';
 
 // Ficha comparativa del presupuesto (estilo ficha de comité): una columna por línea base / versión / presupuesto
 // actual / ejecutado, con la misma estructura de cuentas. Las celdas que cambian respecto a la columna anterior se
@@ -25,6 +25,19 @@ export default function BudgetFichaModal({ projectId, projectName, onClose }) {
   const [err, setErr] = useState('');
   const [hidden, setHidden] = useState({}); // columnas ocultas por el usuario
   const [showDelta, setShowDelta] = useState(true);
+  const [exporting, setExporting] = useState(false);
+
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      const r = await budgetAPI.fichaExcel(projectId);
+      const m = /filename="?([^";]+)"?/.exec(r.headers?.['content-disposition'] || '');
+      const url = URL.createObjectURL(new Blob([r.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a'); a.href = url; a.download = m ? m[1] : `Ficha_Comite_Presupuesto_${projectId}.xlsx`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setErr('No se pudo exportar la ficha a Excel'); }
+    finally { setExporting(false); }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -84,6 +97,9 @@ export default function BudgetFichaModal({ projectId, projectName, onClose }) {
             <label className="flex items-center gap-1.5 text-[11px] text-surface-600 cursor-pointer select-none">
               <input type="checkbox" checked={showDelta} onChange={e => setShowDelta(e.target.checked)} className="rounded" /> Mostrar diferencias
             </label>
+            <button onClick={exportExcel} disabled={exporting || !data} className="btn-ghost text-xs flex items-center gap-1.5 disabled:opacity-50" title="Descargar en Excel">
+              {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />} Excel
+            </button>
             <button onClick={() => window.print()} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center" title="Imprimir"><Printer className="w-4 h-4 text-surface-500" /></button>
             <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center"><X className="w-4 h-4 text-surface-400" /></button>
           </div>

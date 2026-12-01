@@ -229,7 +229,7 @@ ${lateActs.length > 0 ? `\nACTIVIDADES ATRASADAS:\n${lateActs.map(a => `- ${a.na
 ${d.schedule.upcoming_milestones?.length > 0 ? `\nHITOS PRÓXIMOS:\n${d.schedule.upcoming_milestones.map(m => `- ${m.name} (en ${m.days_until} días, avance: ${PCT(m.progress_pct)})`).join('\n')}` : ''}
 
 ═══ EJECUCIÓN FINANCIERA ═══
-Ingreso total (con IVA): ${COP(d.financial.total_income)}
+Ingreso total (sin IVA): ${COP(d.financial.total_income)}
 Presupuesto total egresos: ${COP(d.financial.total_budgeted)}
 Total ejecutado: ${COP(d.financial.total_executed)} (${PCT(d.financial.execution_pct)} del ingreso)
 Desviación presupuesto: ${COP(d.financial.total_executed - d.financial.total_budgeted)}

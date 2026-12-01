@@ -87,7 +87,7 @@ router.get('/bi', async (req, res) => {
     for (const p of projects) {
       try {
         // Income — source of truth: budget_income_schedule (pagos reales)
-        const [inc] = await pool.execute('SELECT COALESCE(SUM(valor_con_iva),0) as income FROM budget_income_schedule WHERE project_id=?', [p.id]);
+        const [inc] = await pool.execute('SELECT COALESCE(SUM(valor_sin_iva),0) as income FROM budget_income_schedule WHERE project_id=?', [p.id]);
         const [pay] = await pool.execute('SELECT COALESCE(SUM(costo_total),0) as t FROM budget_payroll WHERE project_id=?', [p.id]);
         const [con] = await pool.execute('SELECT COALESCE(SUM(costo_total),0) as t FROM budget_contractors WHERE project_id=?', [p.id]);
         const [exp] = await pool.execute('SELECT COALESCE(SUM(valor_total),0) as t FROM budget_expenses WHERE project_id=?', [p.id]);
@@ -185,7 +185,7 @@ router.get('/bi', async (req, res) => {
         // ─ LÍNEA BASE: INGRESOS ─
         // Fuente primaria: schedule de ingresos planificados (budget_income_schedule)
         const [lbIncRow] = await pool.execute(
-          'SELECT COALESCE(SUM(valor_con_iva),0) as t FROM budget_income_schedule WHERE project_id=?', [p.id]
+          'SELECT COALESCE(SUM(valor_sin_iva),0) as t FROM budget_income_schedule WHERE project_id=?', [p.id]
         );
         const lb_income_sched = parseFloat(lbIncRow[0].t);
         // Fallback: contract_value si el schedule no está configurado
@@ -200,7 +200,7 @@ router.get('/bi', async (req, res) => {
         // ─ SEGUIMIENTO: INGRESOS REALES ─
         // Facturado/pagado del schedule de ingresos
         const [seg_inc_q] = await pool.execute(
-          "SELECT COALESCE(SUM(valor_con_iva),0) as v FROM budget_income_schedule WHERE project_id=? AND estado IN ('pagado','facturado')",
+          "SELECT COALESCE(SUM(valor_sin_iva),0) as v FROM budget_income_schedule WHERE project_id=? AND estado IN ('pagado','facturado')",
           [p.id]
         );
         const seg_income_actual = parseFloat(seg_inc_q[0].v);
@@ -730,8 +730,8 @@ router.post('/ai-query', async (req, res) => {
     for (const p of projects.slice(0, 25)) {
       try {
         const [inc] = await pool.execute(
-          `SELECT COALESCE(SUM(CASE WHEN estado IN ('pagado','facturado') THEN valor_con_iva ELSE 0 END),0) as recaudado,
-                  COALESCE(SUM(valor_con_iva),0) as presupuestado
+          `SELECT COALESCE(SUM(CASE WHEN estado IN ('pagado','facturado') THEN valor_sin_iva ELSE 0 END),0) as recaudado,
+                  COALESCE(SUM(valor_sin_iva),0) as presupuestado
            FROM budget_income_schedule WHERE project_id=?`, [p.id]);
         const [costs] = await pool.execute(
           `SELECT COALESCE(SUM(costo_total),0) as t FROM budget_payroll WHERE project_id=?

@@ -259,7 +259,7 @@ router.get('/:projectId/dashboard', [param('projectId').isInt()], async (req, re
     // ── SEMÁFOROS (traffic lights) ──
     const physicalProgress = sched.avg_progress || 0;
     const timeProgress = timePct;
-    const financialProgress = totalConIva > 0 ? (totalExecuted / totalConIva * 100) : 0;
+    const financialProgress = totalIncome > 0 ? (totalExecuted / totalIncome * 100) : 0; // ingresos sin IVA
 
     const semaforos = {
       general: calcSemaforo(physicalProgress, timeProgress, obStats[0], riskStats[0]),
@@ -359,11 +359,11 @@ router.get('/:projectId/dashboard', [param('projectId').isInt()], async (req, re
           upcoming_milestones: upcomingMilestones,
         },
         financial: {
-          total_income: totalConIva, total_income_sin_iva: totalIncome, iva: ivaTotal,
+          total_income: totalIncome, total_income_sin_iva: totalIncome, total_income_con_iva: totalConIva, iva: ivaTotal,
           total_budgeted: totalBudgeted,
           total_executed: totalExecuted,
           budget_pct: totalBudgeted > 0 ? Math.round((totalExecuted / totalBudgeted) * 1000) / 10 : 0,
-          execution_pct: totalConIva > 0 ? Math.round((totalExecuted / totalConIva) * 1000) / 10 : 0,
+          execution_pct: totalIncome > 0 ? Math.round((totalExecuted / totalIncome) * 1000) / 10 : 0,
           breakdown: {
             payroll: parseFloat(payroll[0].t), contractors: parseFloat(contractors[0].t),
             expenses: parseFloat(expenses[0].t), puc: totalPuc,

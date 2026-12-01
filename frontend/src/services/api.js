@@ -103,6 +103,12 @@ export const budgetAPI = {
   payrollAdd: (projectId, data) => api.post(`/budget/${projectId}/payroll`, data),
   payrollUpdate: (projectId, id, data) => api.put(`/budget/${projectId}/payroll/${id}`, data),
   payrollDelete: (projectId, id) => api.delete(`/budget/${projectId}/payroll/${id}`),
+  // Parámetros de nómina (SMMLV, aux. transporte) y exoneración de ICBF/SENA/salud (salario < 10 SMMLV)
+  payrollParams: () => api.get('/budget/payroll-params'),
+  payrollParamsSave: (year, data) => api.put(`/budget/payroll-params/${year}`, data),
+  payrollExonerationCheck: (projectId) => api.get(`/budget/${projectId}/payroll/exoneration-check`),
+  payrollApplyExoneration: (projectId, ids) => api.post(`/budget/${projectId}/payroll/apply-exoneration`, ids ? { ids } : {}),
+  payrollExonerationReport: () => api.get('/budget/payroll-exoneration-report'),
   // Contractors
   contractorsList: (projectId) => api.get(`/budget/${projectId}/contractors`),
   contractorsAdd: (projectId, data) => api.post(`/budget/${projectId}/contractors`, data),

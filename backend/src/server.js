@@ -437,6 +437,12 @@ async function runMigrations() {
     "ALTER TABLE change_orders MODIFY COLUMN change_type ENUM('adicion_presupuestal','adicion_plazo','modificacion_alcance','otro_si','suspension','reinicio','ajuste_presupuestal') NOT NULL");
   await run('change_orders.related_change_id', 'ALTER TABLE change_orders ADD COLUMN related_change_id INT NULL AFTER budget_version_id');
 
+  // ── Parámetros anuales de nómina (SMMLV y auxilio de transporte) para la exoneración de aportes ──
+  await run('payroll_params', `CREATE TABLE IF NOT EXISTS payroll_params (
+    year INT NOT NULL PRIMARY KEY, smmlv DECIMAL(15,2) NOT NULL, aux_transporte DECIMAL(15,2) NOT NULL DEFAULT 0,
+    updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
+  await run('payroll_params seed', 'INSERT IGNORE INTO payroll_params (year, smmlv, aux_transporte) VALUES (2025, 1423500, 200000), (2026, 1750905, 249095)');
+
   // ── Migración 003 (tasas de retención en el flujo de ingresos + vínculo pago→flujo) por si no se corrió a mano ──
   await run('budget_income_schedule.retefuente_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN retefuente_pct DECIMAL(5,2) NOT NULL DEFAULT 0');
   await run('budget_income_schedule.reteica_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN reteica_pct DECIMAL(5,3) NOT NULL DEFAULT 0');

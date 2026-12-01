@@ -586,12 +586,16 @@ router.post('/:projectId/apply', roleMiddleware('admin', 'gerente_proyecto'), [p
               [pid, t.role, qty, salary, salary * qty]
             );
           } else {
+            // ICBF/SENA/salud según la exoneración del art. 114-1 E.T. (salario < 10 SMMLV → 0)
+            const PP = require('../services/payrollParams');
+            const pf = PP.parafiscalesFor(salary, await PP.getParams());
+            const factor = 1 + (8.333 + 4.167 + 8.333 + 1.0 + 0.522 + 12.0 + 4.0 + pf.pct_icbf + pf.pct_sena + pf.pct_salud) / 100;
             await pool.execute(
               `INSERT INTO budget_payroll (project_id, cargo, cantidad, salario_base, aux_transporte, mes_inicio, mes_fin,
                 pct_prima, pct_vacaciones, pct_cesantias, pct_int_cesantias, pct_arl, pct_pension, pct_ccf, pct_icbf, pct_sena, pct_salud,
                 costo_mensual, meses_vinculacion, costo_total, notes, sort_order)
-               VALUES (?,?,?,?,0,1,NULL, 8.333,4.167,8.333,1.0,0.522,12.0,4.0,3.0,2.0,8.5, ?,0,0,'Auto-generado por IA',99)`,
-              [pid, t.role, qty, salary, Math.round(salary * 1.52355 * 100) / 100]
+               VALUES (?,?,?,?,0,1,NULL, 8.333,4.167,8.333,1.0,0.522,12.0,4.0,?,?,?, ?,0,0,'Auto-generado por IA',99)`,
+              [pid, t.role, qty, salary, pf.pct_icbf, pf.pct_sena, pf.pct_salud, Math.round(salary * factor * 100) / 100]
             );
           }
           count++;

@@ -182,6 +182,89 @@ router.delete('/:projectId/income/:id', roleMiddleware('admin', 'director'), [pa
 });
 
 // ═══════════════════════════════════════════
+// PARÁMETROS DE NÓMINA (SMMLV, auxilio de transporte) y exoneración de aportes (art. 114-1 E.T.)
+// ═══════════════════════════════════════════
+const PP = require('../services/payrollParams');
+
+router.get('/payroll-params', async (req, res) => {
+  try { res.json({ data: { current: await PP.getParams(), years: await PP.listParams() } }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/payroll-params/:year', roleMiddleware('admin'), [param('year').isInt({ min: 2020, max: 2100 }), body('smmlv').isFloat({ gt: 0 }), body('aux_transporte').isFloat({ min: 0 })], async (req, res) => {
+  if (!validate(req, res)) return;
+  try {
+    await pool.execute('INSERT INTO payroll_params (year, smmlv, aux_transporte, updated_by) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE smmlv = VALUES(smmlv), aux_transporte = VALUES(aux_transporte), updated_by = VALUES(updated_by)',
+      [parseInt(req.params.year), req.body.smmlv, req.body.aux_transporte, req.user.id]);
+    res.json({ data: { current: await PP.getParams(), years: await PP.listParams() }, message: 'Parámetros guardados' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Costo de una fila de nómina si se aplica la exoneración (ICBF, SENA y salud en 0)
+const exonerationRow = (r, pm, params) => {
+  const fixed = calcPayroll({ ...r, pct_icbf: 0, pct_sena: 0, pct_salud: 0 }, pm);
+  return {
+    id: r.id, project_id: r.project_id, cargo: r.cargo, cantidad: r.cantidad, salario_base: parseFloat(r.salario_base),
+    pct_icbf: parseFloat(r.pct_icbf), pct_sena: parseFloat(r.pct_sena), pct_salud: parseFloat(r.pct_salud),
+    costo_mensual: parseFloat(r.costo_mensual), costo_total: parseFloat(r.costo_total),
+    costo_mensual_corregido: fixed.costo_mensual, costo_total_corregido: fixed.costo_total,
+    diferencia: Math.round((parseFloat(r.costo_total) - fixed.costo_total) * 100) / 100,
+  };
+};
+
+// Reporte global (admin): cargos de nómina de todos los proyectos que deberían estar exonerados y no lo están
+router.get('/payroll-exoneration-report', roleMiddleware('admin', 'director_pmo', 'ceo'), async (req, res) => {
+  try {
+    const params = await PP.getParams();
+    const [rows] = await pool.execute(
+      `SELECT bp.*, p.code AS project_code, p.name AS project_name, p.execution_term, p.execution_term_unit
+       FROM budget_payroll bp JOIN projects p ON p.id = bp.project_id
+       WHERE bp.salario_base > 0 AND bp.salario_base < ? AND (bp.pct_icbf + bp.pct_sena + bp.pct_salud) > 0
+       ORDER BY p.code, bp.sort_order, bp.id`, [params.tope_exoneracion]);
+    const { monthsFromTerm } = require('../services/projectMonths');
+    const { budgetState } = require('../services/budgetVersions');
+    const states = {};
+    const items = [];
+    for (const r of rows) {
+      if (!(r.project_id in states)) states[r.project_id] = (await budgetState(r.project_id)).state;
+      items.push({ ...exonerationRow(r, monthsFromTerm(r.execution_term, r.execution_term_unit), params), project_code: r.project_code, project_name: r.project_name, budget_state: states[r.project_id] });
+    }
+    res.json({ data: { params, items, total_diferencia: items.reduce((t, i) => t + i.diferencia, 0), projects: Object.keys(states).length } });
+  } catch (e) { console.error('Exoneration report:', e); res.status(500).json({ error: e.message }); }
+});
+
+// Por proyecto: cargos que deberían estar exonerados
+router.get('/:projectId/payroll/exoneration-check', [param('projectId').isInt()], async (req, res) => {
+  if (!validate(req, res)) return;
+  try {
+    const pid = parseInt(req.params.projectId);
+    const [params, pm, [rows]] = await Promise.all([PP.getParams(), getProjectMonths(pid), pool.execute('SELECT * FROM budget_payroll WHERE project_id = ? ORDER BY sort_order, id', [pid])]);
+    const items = rows.filter(r => PP.needsFix(r, params)).map(r => exonerationRow(r, pm, params));
+    res.json({ data: { params, items, total_diferencia: items.reduce((t, i) => t + i.diferencia, 0) } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Aplica la exoneración a los cargos del proyecto que la requieren (solo sin línea base: el guard de BUDGET_TABLES responde 409 si está bloqueado)
+router.post('/:projectId/payroll/apply-exoneration', roleMiddleware('admin', 'gerente_proyecto', 'director'), [param('projectId').isInt()], async (req, res) => {
+  if (!validate(req, res)) return;
+  try {
+    const pid = parseInt(req.params.projectId);
+    const [params, pm, [rows]] = await Promise.all([PP.getParams(), getProjectMonths(pid), pool.execute('SELECT * FROM budget_payroll WHERE project_id = ?', [pid])]);
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number) : null;
+    const targets = rows.filter(r => PP.needsFix(r, params) && (!ids || ids.includes(r.id)));
+    let diferencia = 0;
+    for (const r of targets) {
+      const fixed = calcPayroll({ ...r, pct_icbf: 0, pct_sena: 0, pct_salud: 0 }, pm);
+      diferencia += parseFloat(r.costo_total) - fixed.costo_total;
+      await pool.execute('UPDATE budget_payroll SET pct_icbf = 0, pct_sena = 0, pct_salud = 0, costo_mensual = ?, meses_vinculacion = ?, costo_total = ? WHERE id = ? AND project_id = ?',
+        [fixed.costo_mensual, fixed.meses_vinculacion, fixed.costo_total, r.id, pid]);
+    }
+    await pool.execute('INSERT INTO audit_log (user_id, action, entity_type, entity_id, details) VALUES (?,?,?,?,?)', [req.user.id, 'apply_payroll_exoneration', 'project', pid, JSON.stringify({ ids: targets.map(t => t.id), diferencia })]).catch(() => {});
+    res.json({ data: { updated: targets.length, diferencia }, message: `Exoneración aplicada a ${targets.length} cargo(s)` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ═══════════════════════════════════════════
 // PAYROLL CRUD
 // ═══════════════════════════════════════════
 router.get('/:projectId/payroll', [param('projectId').isInt()], async (req, res) => {
@@ -197,6 +280,10 @@ router.post('/:projectId/payroll', roleMiddleware('admin', 'director'), [param('
   // Validate months within project
   if (parseInt(b.mes_inicio) > pm) return res.status(400).json({ error: `Mes inicio no puede ser mayor al plazo del contrato (${pm} meses)` });
   if (b.mes_fin && parseInt(b.mes_fin) > pm) return res.status(400).json({ error: `Mes fin no puede ser mayor al plazo del contrato (${pm} meses). Si necesita más meses, gestione un control de cambios para ampliar el plazo.` });
+  // Valores por defecto de prestaciones; ICBF/SENA/salud según la exoneración (salario < 10 SMMLV → 0)
+  const paraf = PP.parafiscalesFor(b.salario_base, await PP.getParams());
+  const defaults = { pct_prima: 8.333, pct_vacaciones: 4.167, pct_cesantias: 8.333, pct_int_cesantias: 1.0, pct_arl: 0.522, pct_pension: 12.0, pct_ccf: 4.0, ...paraf };
+  for (const [k, v] of Object.entries(defaults)) if (b[k] === undefined || b[k] === null || b[k] === '') b[k] = v;
   const calc = calcPayroll(b, pm);
 
   const [r] = await pool.execute(

@@ -394,21 +394,142 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
 }
 
 // ═══ PAYROLL TAB ═══
-function PayrollTab({ projectId, projectMonths, startDate = null, onUpdate, locked = false }) {
+// Regla de exoneración (art. 114-1 E.T.): salario < 10 SMMLV → la empresa no paga ICBF, SENA ni salud.
+// Misma regla que backend/src/services/payrollParams.js; pp = parámetros vigentes { smmlv, aux_transporte, tope_exoneracion, tope_aux_transporte }.
+const PARAF_FULL = { pct_icbf: 3.0, pct_sena: 2.0, pct_salud: 8.5 };
+const isExempt = (salario, pp) => !!pp && (parseFloat(salario) || 0) > 0 && (parseFloat(salario) || 0) < pp.tope_exoneracion;
+const parafSum = r => (parseFloat(r.pct_icbf) || 0) + (parseFloat(r.pct_sena) || 0) + (parseFloat(r.pct_salud) || 0);
+const auxSuggested = (salario, pp) => (pp && (parseFloat(salario) || 0) > 0 && (parseFloat(salario) || 0) <= pp.tope_aux_transporte ? pp.aux_transporte : 0);
+
+// Parámetros anuales de nómina + reporte global de cargos sin exoneración (admin edita)
+function PayrollParamsModal({ canEdit, onClose, onSaved }) {
+  const [data, setData] = useState(null);
+  const [report, setReport] = useState(null);
+  const [form, setForm] = useState({ year: new Date().getFullYear(), smmlv: '', aux_transporte: '' });
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  const loadAll = useCallback(() => {
+    budgetAPI.payrollParams().then(r => { const d = r.data.data; setData(d); setForm(f => f.smmlv === '' ? { year: d.current.year, smmlv: d.current.smmlv, aux_transporte: d.current.aux_transporte } : f); }).catch(() => setErr('No se pudieron cargar los parámetros'));
+    budgetAPI.payrollExonerationReport().then(r => setReport(r.data.data)).catch(() => setReport(false));
+  }, []);
+  useEffect(() => { loadAll(); }, [loadAll]);
+  const pickYear = y => { const row = (data?.years || []).find(r => String(r.year) === String(y)); setForm({ year: y, smmlv: row?.smmlv ?? '', aux_transporte: row?.aux_transporte ?? '' }); };
+  const save = async () => {
+    setSaving(true); setErr('');
+    try { const r = await budgetAPI.payrollParamsSave(form.year, { smmlv: parseFloat(form.smmlv), aux_transporte: parseFloat(form.aux_transporte) || 0 }); setData(r.data.data); onSaved && onSaved(r.data.data.current); loadAll(); }
+    catch (e) { setErr(e?.response?.data?.error || e?.response?.data?.errors?.[0]?.msg || 'No se pudo guardar'); }
+    finally { setSaving(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto m-4 animate-slide-up" onClick={e=>e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-surface-100">
+          <div>
+            <h3 className="font-display font-bold text-brand-900">Parámetros de nómina</h3>
+            <p className="text-xs text-surface-400 mt-0.5">Salario mínimo y auxilio de transporte por año. Definen el tope de exoneración de ICBF, SENA y salud (10 SMMLV) y el del auxilio de transporte (2 SMMLV).</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center"><X className="w-4 h-4 text-surface-400"/></button>
+        </div>
+        <div className="p-5 space-y-5">
+          {err && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+          {!data ? <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-brand-500"/></div> : (
+            <>
+              <table className="w-full text-xs">
+                <thead><tr className="bg-surface-50 text-[10px] uppercase text-surface-400"><th className="px-3 py-2 text-left">Año</th><th className="px-3 py-2 text-right">SMMLV</th><th className="px-3 py-2 text-right">Aux. transporte</th><th className="px-3 py-2 text-right">Tope exoneración (10 SMMLV)</th><th className="px-3 py-2 text-right">Tope aux. (2 SMMLV)</th></tr></thead>
+                <tbody>{data.years.map(y => (
+                  <tr key={y.year} className={`border-b border-surface-50 ${y.year === data.current.year ? 'bg-brand-50/50 font-semibold' : ''}`}>
+                    <td className="px-3 py-2">{y.year}{y.year === data.current.year && <span className="ml-2 text-[10px] text-brand-600 font-medium">vigente</span>}</td>
+                    <td className="px-3 py-2 text-right font-mono">{fm(y.smmlv)}</td><td className="px-3 py-2 text-right font-mono">{fm(y.aux_transporte)}</td>
+                    <td className="px-3 py-2 text-right font-mono">{fm(y.smmlv * 10)}</td><td className="px-3 py-2 text-right font-mono">{fm(y.smmlv * 2)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {canEdit && (
+                <div className="flex items-end gap-3 flex-wrap bg-surface-50 rounded-lg p-3">
+                  <div><label className="block text-[10px] font-semibold text-surface-500 uppercase mb-1">Año</label><input type="number" min="2020" max="2100" value={form.year} onChange={e=>pickYear(e.target.value)} className="input-field text-sm w-24"/></div>
+                  <div><label className="block text-[10px] font-semibold text-surface-500 uppercase mb-1">SMMLV</label><input type="number" value={form.smmlv} onChange={e=>setForm(f=>({...f,smmlv:e.target.value}))} className="input-field text-sm w-40 text-right font-mono"/></div>
+                  <div><label className="block text-[10px] font-semibold text-surface-500 uppercase mb-1">Aux. transporte</label><input type="number" value={form.aux_transporte} onChange={e=>setForm(f=>({...f,aux_transporte:e.target.value}))} className="input-field text-sm w-40 text-right font-mono"/></div>
+                  <button onClick={save} disabled={saving || !form.smmlv} className="btn-primary text-xs flex items-center gap-1.5 disabled:opacity-50">{saving?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<Save className="w-3.5 h-3.5"/>} Guardar año</button>
+                </div>
+              )}
+            </>
+          )}
+          {report && (
+            <div>
+              <h4 className="text-sm font-bold text-brand-900 mb-1">Cargos sin exoneración en todos los proyectos</h4>
+              {report.items.length === 0 ? <p className="text-xs text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Ningún cargo con salario menor a {fm(report.params.tope_exoneracion)} tiene ICBF, SENA o salud cargados.</p> : (
+                <>
+                  <p className="text-xs text-surface-500 mb-2">{report.items.length} cargo(s) con salario menor a {fm(report.params.tope_exoneracion)} y aportes cargados. Sobrecosto presupuestado: <b className="text-red-600">{fm(report.total_diferencia)}</b>. Se corrigen en la pestaña Nómina de cada proyecto; con línea base, mediante Ajuste presupuestal.</p>
+                  <div className="overflow-x-auto border border-surface-100 rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead><tr className="bg-surface-50 text-[10px] uppercase text-surface-400"><th className="px-3 py-2 text-left">Proyecto</th><th className="px-3 py-2 text-left">Cargo</th><th className="px-3 py-2 text-right">Salario</th><th className="px-3 py-2 text-right">Total actual</th><th className="px-3 py-2 text-right">Total corregido</th><th className="px-3 py-2 text-right">Diferencia</th><th className="px-3 py-2 text-center">Presupuesto</th></tr></thead>
+                      <tbody>{report.items.map(i => (
+                        <tr key={i.id} className="border-t border-surface-50">
+                          <td className="px-3 py-1.5 whitespace-nowrap" title={i.project_name}>{i.project_code}</td><td className="px-3 py-1.5">{i.cargo}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{fm(i.salario_base)}</td><td className="px-3 py-1.5 text-right font-mono">{fm(i.costo_total)}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{fm(i.costo_total_corregido)}</td><td className="px-3 py-1.5 text-right font-mono text-red-600">{fm(i.diferencia)}</td>
+                          <td className="px-3 py-1.5 text-center text-[10px]">{i.budget_state === 'libre' ? 'Editable' : i.budget_state === 'en_aprobacion' ? 'En aprobación' : 'Con línea base'}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PayrollTab({ projectId, projectMonths, startDate = null, onUpdate, locked = false, perms = {} }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
+  const [pp, setPp] = useState(null);            // parámetros de nómina vigentes
+  const [check, setCheck] = useState(null);      // cargos que deberían estar exonerados
+  const [showParams, setShowParams] = useState(false);
+  const [fixing, setFixing] = useState(false);
 
-  const load = useCallback(async () => { try { const {data} = await budgetAPI.payrollList(projectId); setItems(data.data); } catch{} finally{setLoading(false);} }, [projectId]);
+  const load = useCallback(async () => {
+    try { const {data} = await budgetAPI.payrollList(projectId); setItems(data.data); } catch{} finally{setLoading(false);}
+    budgetAPI.payrollExonerationCheck(projectId).then(r => { setCheck(r.data.data); setPp(r.data.data.params); }).catch(() => {});
+  }, [projectId]);
   useEffect(()=>{load();},[load]);
 
   const handleDelete = async(id)=>{ if(!window.confirm('¿Eliminar?'))return; try { await budgetAPI.payrollDelete(projectId,id); load(); onUpdate(); } catch(e) { alert(e.response?.data?.error||'Error al eliminar'); } };
+  const applyExoneration = async () => {
+    if (!window.confirm(`Se pondrán en 0 ICBF, SENA y salud en ${check.items.length} cargo(s) con salario menor a 10 SMMLV. El presupuesto de nómina baja ${fm(check.total_diferencia)}. ¿Continuar?`)) return;
+    setFixing(true);
+    try { await budgetAPI.payrollApplyExoneration(projectId); load(); onUpdate(); }
+    catch (e) { alert(lockedError(e) || e.response?.data?.error || 'No se pudo aplicar la exoneración'); }
+    finally { setFixing(false); }
+  };
 
   if (loading) return <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-brand-500" /></div>;
+  const needFix = new Set((check?.items || []).map(i => i.id));
 
   return (
     <div>
       {locked && <LockedNote/>}
+      {pp && (
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-2 text-[11px] text-surface-500">
+          <span>SMMLV {pp.year}: <b className="text-surface-700">{fm(pp.smmlv)}</b> · Aux. transporte: <b className="text-surface-700">{fm(pp.aux_transporte)}</b> · Salarios menores a <b className="text-surface-700">{fm(pp.tope_exoneracion)}</b> (10 SMMLV) no pagan ICBF, SENA ni salud</span>
+          <button type="button" onClick={()=>setShowParams(true)} className="flex items-center gap-1 text-brand-600 hover:text-brand-800 font-medium"><Settings className="w-3 h-3"/> Parámetros de nómina</button>
+        </div>
+      )}
+      {check && check.items.length > 0 && (
+        <div className="flex items-start gap-3 px-3 py-2.5 mb-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"/>
+          <div className="flex-1 text-xs text-amber-900">
+            <p className="font-semibold">{check.items.length} cargo(s) con salario menor a 10 SMMLV tienen ICBF, SENA o salud cargados</p>
+            <p className="text-amber-800">La empresa está exonerada de esos aportes (art. 114-1 E.T.). El presupuesto de nómina está sobreestimado en <b>{fm(check.total_diferencia)}</b>: {check.items.map(i => i.cargo).join(', ')}.{locked ? ' Con línea base se corrige con un Ajuste presupuestal (Ejecución → Cambios), modificando ICBF, SENA y Salud a 0 en cada cargo.' : ''}</p>
+          </div>
+          {!locked && <button onClick={applyExoneration} disabled={fixing} className="btn-primary text-xs flex items-center gap-1.5 flex-shrink-0 disabled:opacity-50">{fixing?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<CheckCircle2 className="w-3.5 h-3.5"/>} Aplicar exoneración</button>}
+        </div>
+      )}
+      {showParams && <PayrollParamsModal canEdit={!!perms.isAdmin} onClose={()=>{setShowParams(false);load();}} onSaved={setPp} />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="bg-surface-50">
@@ -432,7 +553,8 @@ function PayrollTab({ projectId, projectMonths, startDate = null, onUpdate, lock
               <tr key={item.id} className="group border-b border-surface-50 hover:bg-surface-50">
                 <td className="px-3 py-2.5">
                   <p className="font-medium text-brand-900">{item.cargo}</p>
-                  <p className="text-[10px] text-surface-400">{rangeText(startDate, item.mes_inicio, item.mes_fin||projectMonths)} | Prestaciones: {((parseFloat(item.pct_prima)+parseFloat(item.pct_vacaciones)+parseFloat(item.pct_cesantias)+parseFloat(item.pct_int_cesantias)+parseFloat(item.pct_arl)+parseFloat(item.pct_pension)+parseFloat(item.pct_ccf)+parseFloat(item.pct_icbf)+parseFloat(item.pct_sena)+parseFloat(item.pct_salud))).toFixed(1)}%</p>
+                  <p className="text-[10px] text-surface-400">{rangeText(startDate, item.mes_inicio, item.mes_fin||projectMonths)} | Prestaciones: {((parseFloat(item.pct_prima)+parseFloat(item.pct_vacaciones)+parseFloat(item.pct_cesantias)+parseFloat(item.pct_int_cesantias)+parseFloat(item.pct_arl)+parseFloat(item.pct_pension)+parseFloat(item.pct_ccf)+parseFloat(item.pct_icbf)+parseFloat(item.pct_sena)+parseFloat(item.pct_salud))).toFixed(1)}%
+                    {needFix.has(item.id) ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-medium">sin exoneración</span> : (isExempt(item.salario_base, pp) && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">exonerado</span>)}</p>
                 </td>
                 <td className="px-3 py-2.5 text-center">{item.cantidad}</td>
                 <td className="px-3 py-2.5 text-right font-mono text-xs">{fm(base)}</td>
@@ -467,12 +589,12 @@ function PayrollTab({ projectId, projectMonths, startDate = null, onUpdate, lock
       </div>
       {!locked && <div className="p-3"><button onClick={()=>setModal('new')} className="btn-primary text-sm flex items-center gap-1.5"><Plus className="w-3.5 h-3.5"/> Agregar empleado</button></div>}
 
-      {modal && <PayrollModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} startDate={startDate} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
+      {modal && <PayrollModal entry={modal==='new'?null:modal} projectId={projectId} projectMonths={projectMonths} startDate={startDate} pp={pp} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);load();onUpdate();}} />}
     </div>
   );
 }
 
-function PayrollModal({ entry, projectId, projectMonths, startDate = null, onClose, onSaved }) {
+function PayrollModal({ entry, projectId, projectMonths, startDate = null, pp = null, onClose, onSaved }) {
   const isEdit = entry?.id;
   const [form, setForm] = useState({
     cargo: entry?.cargo||'', cantidad: entry?.cantidad||1, salario_base: entry?.salario_base||'', aux_transporte: entry?.aux_transporte||0,
@@ -483,7 +605,34 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, onClo
   });
   const [saving, setSaving] = useState(false);
   const [showPrest, setShowPrest] = useState(false);
-  const set = f => e => setForm(d=>({...d,[f]:e.target.value}));
+  // Campos que el usuario tocó a mano: la regla automática no los vuelve a pisar
+  const [touched, setTouched] = useState({});
+  const AUTO = ['pct_icbf', 'pct_sena', 'pct_salud', 'aux_transporte'];
+  const set = f => e => { const v = e.target.value; if (AUTO.includes(f)) setTouched(t => ({ ...t, [f]: true })); setForm(d=>({...d,[f]:v})); };
+
+  // Al digitar el salario: ICBF/SENA/salud según la exoneración (< 10 SMMLV → 0) y auxilio de transporte sugerido (≤ 2 SMMLV).
+  // En edición solo se recalcula si el salario cambia; lo que el usuario haya tocado a mano se respeta.
+  const setSalary = e => {
+    const v = e.target.value;
+    setForm(d => {
+      const next = { ...d, salario_base: v };
+      if (!pp || !(parseFloat(v) > 0)) return next;
+      const pf = isExempt(v, pp) ? { pct_icbf: 0, pct_sena: 0, pct_salud: 0 } : PARAF_FULL;
+      for (const k of ['pct_icbf', 'pct_sena', 'pct_salud']) if (!touched[k]) next[k] = pf[k];
+      if (!touched.aux_transporte && !isEdit) next.aux_transporte = auxSuggested(v, pp);
+      return next;
+    });
+  };
+  const applyRule = () => { setForm(d => ({ ...d, pct_icbf: 0, pct_sena: 0, pct_salud: 0 })); setTouched(t => ({ ...t, pct_icbf: false, pct_sena: false, pct_salud: false })); };
+
+  const base = parseFloat(form.salario_base) || 0, aux = parseFloat(form.aux_transporte) || 0;
+  const prestPct = ['pct_prima','pct_vacaciones','pct_cesantias','pct_int_cesantias','pct_arl','pct_pension','pct_ccf','pct_icbf','pct_sena','pct_salud'].reduce((t,k)=>t+(parseFloat(form[k])||0),0);
+  const costoMensual = base + aux + base * prestPct / 100;
+  const mesesVinc = Math.max(1, (parseInt(form.mes_fin) || projectMonths) - (parseInt(form.mes_inicio) || 1) + 1);
+  const exempt = isExempt(base, pp);
+  const mismatch = exempt && parafSum(form) > 0;           // exonerado pero con aportes
+  const missing = pp && base >= pp.tope_exoneracion && parafSum(form) === 0; // no exonerado y sin aportes
+  const auxHint = auxSuggested(base, pp);
 
   const handleSubmit = async(e)=>{ e.preventDefault(); setSaving(true);
     try { if(isEdit) await budgetAPI.payrollUpdate(projectId,entry.id,form); else await budgetAPI.payrollAdd(projectId,form); onSaved(); } catch(e) { alert(e.response?.data?.error||'Error al guardar'); } finally{setSaving(false);}
@@ -502,9 +651,30 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, onClo
           <div><label className="block text-sm font-medium text-brand-800 mb-1">Cargo *</label><input value={form.cargo} onChange={set('cargo')} required className="input-field" placeholder="Director, Ingeniero..."/></div>
           <div className="grid grid-cols-3 gap-3">
             <div><label className="block text-sm font-medium text-brand-800 mb-1">Cantidad</label><input type="number" value={form.cantidad} onChange={set('cantidad')} min="1" className="input-field"/></div>
-            <div><label className="block text-sm font-medium text-brand-800 mb-1">Salario Base *</label><input type="number" value={form.salario_base} onChange={set('salario_base')} required className="input-field"/></div>
+            <div><label className="block text-sm font-medium text-brand-800 mb-1">Salario Base *</label><input type="number" value={form.salario_base} onChange={setSalary} required className="input-field"/></div>
             <div><label className="block text-sm font-medium text-brand-800 mb-1">Aux. Transporte</label><input type="number" value={form.aux_transporte} onChange={set('aux_transporte')} className="input-field"/></div>
           </div>
+          {pp && base > 0 && (
+            <div className="space-y-1.5 -mt-1">
+              {mismatch ? (
+                <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-amber-600"/>
+                  <span className="flex-1">Salario menor a 10 SMMLV ({fm(pp.tope_exoneracion)}): la empresa está exonerada de ICBF, SENA y salud, pero este cargo los tiene cargados ({parafSum(form).toFixed(1)}%).</span>
+                  <button type="button" onClick={applyRule} className="px-2 py-1 rounded bg-amber-600 text-white font-medium hover:bg-amber-700 flex-shrink-0">Aplicar exoneración</button>
+                </div>
+              ) : exempt ? (
+                <p className="text-[11px] text-emerald-700 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Exonerado de ICBF, SENA y salud (art. 114-1 E.T.): salario menor a 10 SMMLV ({fm(pp.tope_exoneracion)}).</p>
+              ) : missing ? (
+                <p className="text-[11px] text-amber-700 flex items-center gap-1.5"><AlertCircle className="w-3.5 h-3.5"/> Salario de 10 SMMLV o más: aplican ICBF 3%, SENA 2% y salud 8,5%, y este cargo los tiene en 0.</p>
+              ) : (
+                <p className="text-[11px] text-surface-500">Salario de 10 SMMLV o más ({fm(pp.tope_exoneracion)}): aplican ICBF, SENA y salud.</p>
+              )}
+              {auxHint > 0 && aux !== auxHint && (
+                <p className="text-[11px] text-surface-500">Salario hasta 2 SMMLV: auxilio de transporte {pp.year} sugerido <b>{fm(auxHint)}</b>. <button type="button" onClick={()=>{setForm(d=>({...d,aux_transporte:auxHint}));}} className="text-brand-600 font-medium hover:underline">Usar</button></p>
+              )}
+              {auxHint === 0 && aux > 0 && <p className="text-[11px] text-amber-700">El auxilio de transporte solo aplica hasta 2 SMMLV ({fm(pp.tope_aux_transporte)}).</p>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes inicio</label><MonthSelect value={form.mes_inicio} onChange={v=>setForm(f=>({...f,mes_inicio:v}))} startDate={startDate} projectMonths={projectMonths}/></div>
             <div><label className="block text-sm font-medium text-brand-800 mb-1">Mes fin <span className="text-surface-400 text-xs">(vacío = todo)</span></label><MonthSelect value={form.mes_fin} onChange={v=>setForm(f=>({...f,mes_fin:v}))} startDate={startDate} projectMonths={projectMonths} allowEmpty emptyLabel={`Hasta el último mes (${projectMonths})`}/></div>
@@ -525,6 +695,14 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, onClo
               </div>
             )}
           </div>
+
+          {base > 0 && (
+            <div className="bg-brand-50 rounded-xl p-3 grid grid-cols-3 gap-3 text-center">
+              <div><p className="text-[10px] text-brand-400 uppercase tracking-wide mb-0.5">Factor prestacional</p><p className="text-sm font-bold font-mono text-brand-700">{(100 + prestPct).toFixed(2)}%</p></div>
+              <div><p className="text-[10px] text-brand-400 uppercase tracking-wide mb-0.5">Costo mensual</p><p className="text-sm font-bold font-mono text-brand-700">{fm(costoMensual)}</p></div>
+              <div><p className="text-[10px] text-brand-400 uppercase tracking-wide mb-0.5">Total ({mesesVinc} meses × {parseInt(form.cantidad)||1})</p><p className="text-sm font-bold font-mono text-brand-900">{fm(costoMensual * mesesVinc * (parseInt(form.cantidad)||1))}</p></div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={onClose} className="btn-ghost">Cancelar</button>
@@ -1400,7 +1578,7 @@ export default function BudgetPanel({ projectId, perms = {} }) {
       <div>
         {subTab==='resultado' && <FinancialSummaryTab projectId={projectId} perms={perms}/>}
         {subTab==='ingresos' && <IncomeTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
-        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
+        {subTab==='payroll' && <PayrollTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked} perms={perms}/>}
         {subTab==='contractors' && <ContractorsTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
         {subTab==='expenses' && <ExpensesTab projectId={projectId} projectMonths={pm} startDate={startDate} onUpdate={load} locked={locked}/>}
         {subTab==='puc' && <PUCTab projectId={projectId} perms={perms}/>}

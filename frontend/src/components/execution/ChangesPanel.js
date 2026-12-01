@@ -78,6 +78,10 @@ const FUENTES = {
       { k:'aux_transporte', l:'Aux. transporte', t:'money' },
       { k:'mes_inicio', l:'Mes inicio', t:'month' },
       { k:'mes_fin', l:'Mes fin', t:'month' },
+      // Exoneración art. 114-1 E.T.: 0 si el salario es menor a 10 SMMLV
+      { k:'pct_icbf', l:'ICBF %', t:'pct' },
+      { k:'pct_sena', l:'SENA %', t:'pct' },
+      { k:'pct_salud', l:'Salud %', t:'pct' },
       { k:'notes', l:'Notas', t:'text', full:true },
     ],
   },
@@ -148,13 +152,13 @@ function pickFields(fuente, row) {
 }
 function norm(f, v) {
   if (v == null || v === '') return '';
-  if (f.t === 'money' || f.t === 'int' || f.t === 'month') { const n = Number(v); return isNaN(n) ? '' : String(n); }
+  if (f.t === 'money' || f.t === 'int' || f.t === 'month' || f.t === 'pct') { const n = Number(v); return isNaN(n) ? '' : String(n); }
   if (f.t === 'date') return String(v).slice(0, 10);
   return String(v).trim();
 }
 function cast(f, v) {
   if (v == null || v === '') return null;
-  if (f.t === 'money' || f.t === 'int' || f.t === 'month') { const n = Number(v); return isNaN(n) ? null : n; }
+  if (f.t === 'money' || f.t === 'int' || f.t === 'month' || f.t === 'pct') { const n = Number(v); return isNaN(n) ? null : n; }
   return v;
 }
 function findRow(lists, fuente, itemId) { return (lists[fuente] || []).find(r => String(r.id) === String(itemId)) || null; }
@@ -312,8 +316,8 @@ function ItemRow({ row, lists, loadingLists, onChange, onRemove, calendar = {} }
                   </select>
                 ) : (
                   <input
-                    type={f.t === 'date' ? 'date' : (f.t === 'money' || f.t === 'int') ? 'number' : 'text'}
-                    step={f.t === 'money' ? '1000' : f.t === 'int' ? '1' : undefined}
+                    type={f.t === 'date' ? 'date' : (f.t === 'money' || f.t === 'int' || f.t === 'pct') ? 'number' : 'text'}
+                    step={f.t === 'money' ? '1000' : f.t === 'int' ? '1' : f.t === 'pct' ? 'any' : undefined}
                     value={cur} onChange={setVal(f.k)}
                     className={`input-field text-xs ${changed ? 'border-blue-300' : ''}`}
                   />

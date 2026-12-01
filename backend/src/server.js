@@ -443,6 +443,14 @@ async function runMigrations() {
     updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
   await run('payroll_params seed', 'INSERT IGNORE INTO payroll_params (year, smmlv, aux_transporte) VALUES (2025, 1423500, 200000), (2026, 1750905, 249095)');
 
+  // Prestaciones con 6 decimales para igualar las fracciones exactas (prima y cesantías 1/12, vacaciones 15/360)
+  for (const [col, def] of [['pct_prima', '8.333333'], ['pct_vacaciones', '4.166667'], ['pct_cesantias', '8.333333'], ['pct_int_cesantias', '1.000000'], ['pct_arl', '0.522000'], ['pct_pension', '12.000000'], ['pct_ccf', '4.000000'], ['pct_icbf', '3.000000'], ['pct_sena', '2.000000'], ['pct_salud', '8.500000']]) {
+    await run(`budget_payroll.${col} DECIMAL(9,6)`, `ALTER TABLE budget_payroll MODIFY COLUMN ${col} DECIMAL(9,6) NOT NULL DEFAULT ${def}`);
+  }
+  // Corrección única de nómina en proyectos SIN línea base: fracciones exactas y exoneración de ICBF/SENA/salud.
+  // Los proyectos con línea base (o en aprobación) no se tocan: se corrigen por Ajuste presupuestal.
+  try { await require('./services/payrollParams').runOneTimeFix(); } catch (e) { console.warn('[migrate] ⚠ payroll one-time fix:', e.message); }
+
   // ── Migración 003 (tasas de retención en el flujo de ingresos + vínculo pago→flujo) por si no se corrió a mano ──
   await run('budget_income_schedule.retefuente_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN retefuente_pct DECIMAL(5,2) NOT NULL DEFAULT 0');
   await run('budget_income_schedule.reteica_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN reteica_pct DECIMAL(5,3) NOT NULL DEFAULT 0');

@@ -4,6 +4,11 @@
 const ARL_RATES = { I: 0.522, II: 1.044, III: 2.436, IV: 4.350, V: 6.960, NA: 0 };
 const arlPctFor = (nivel, fallback = 0.522) => ARL_RATES[nivel] ?? fallback;
 
+// Porcentaje exacto: 8,333333 se trata como 1/12 (prima, cesantías) y 4,166667 como 15/360 (vacaciones), igual que el
+// formato FO02 en Excel, para que el costo cuadre al peso. Cualquier otro valor se usa tal cual.
+// El frontend replica esta función en PayrollModal (BudgetPanel.js).
+const exactPct = v => { const n = parseFloat(v) || 0; if (Math.abs(n - 100 / 12) < 0.000002) return 100 / 12; if (Math.abs(n - 1500 / 360) < 0.000002) return 1500 / 360; return n; };
+
 function calcPayroll(p, projectMonths) {
   const base = parseFloat(p.salario_base) || 0;
   const aux = parseFloat(p.aux_transporte) || 0;
@@ -12,8 +17,8 @@ function calcPayroll(p, projectMonths) {
   const mesFin = p.mes_fin ? parseInt(p.mes_fin) : projectMonths;
   const meses = Math.max(1, mesFin - mesInicio + 1);
   const prestaciones = (
-    (parseFloat(p.pct_prima) || 0) + (parseFloat(p.pct_vacaciones) || 0) +
-    (parseFloat(p.pct_cesantias) || 0) + (parseFloat(p.pct_int_cesantias) || 0) +
+    exactPct(p.pct_prima) + exactPct(p.pct_vacaciones) +
+    exactPct(p.pct_cesantias) + (parseFloat(p.pct_int_cesantias) || 0) +
     (parseFloat(p.pct_arl) || 0) + (parseFloat(p.pct_pension) || 0) +
     (parseFloat(p.pct_ccf) || 0) + (parseFloat(p.pct_icbf) || 0) +
     (parseFloat(p.pct_sena) || 0) + (parseFloat(p.pct_salud) || 0)

@@ -282,7 +282,7 @@ router.post('/:projectId/payroll', roleMiddleware('admin', 'director'), [param('
   if (b.mes_fin && parseInt(b.mes_fin) > pm) return res.status(400).json({ error: `Mes fin no puede ser mayor al plazo del contrato (${pm} meses). Si necesita más meses, gestione un control de cambios para ampliar el plazo.` });
   // Valores por defecto de prestaciones; ICBF/SENA/salud según la exoneración (salario < 10 SMMLV → 0)
   const paraf = PP.parafiscalesFor(b.salario_base, await PP.getParams());
-  const defaults = { pct_prima: 8.333, pct_vacaciones: 4.167, pct_cesantias: 8.333, pct_int_cesantias: 1.0, pct_arl: 0.522, pct_pension: 12.0, pct_ccf: 4.0, ...paraf };
+  const defaults = { pct_prima: 8.333333, pct_vacaciones: 4.166667, pct_cesantias: 8.333333, pct_int_cesantias: 1.0, pct_arl: 0.522, pct_pension: 12.0, pct_ccf: 4.0, ...paraf };
   for (const [k, v] of Object.entries(defaults)) if (b[k] === undefined || b[k] === null || b[k] === '') b[k] = v;
   const calc = calcPayroll(b, pm);
 
@@ -292,7 +292,7 @@ router.post('/:projectId/payroll', roleMiddleware('admin', 'director'), [param('
       costo_mensual, meses_vinculacion, costo_total, notes, sort_order)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,99)`,
     [req.params.projectId, b.cargo, b.cantidad || 1, b.salario_base, b.aux_transporte || 0, b.mes_inicio || 1, b.mes_fin || null,
-      b.pct_prima ?? 8.333, b.pct_vacaciones ?? 4.167, b.pct_cesantias ?? 8.333, b.pct_int_cesantias ?? 1.0,
+      b.pct_prima ?? 8.333333, b.pct_vacaciones ?? 4.166667, b.pct_cesantias ?? 8.333333, b.pct_int_cesantias ?? 1.0,
       b.pct_arl ?? 0.522, b.pct_pension ?? 12.0, b.pct_ccf ?? 4.0, b.pct_icbf ?? 3.0, b.pct_sena ?? 2.0, b.pct_salud ?? 8.5,
       calc.costo_mensual, calc.meses_vinculacion, calc.costo_total, b.notes || null]
   );

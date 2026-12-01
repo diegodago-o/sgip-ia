@@ -186,7 +186,7 @@ async function previewChangeItems(projectId, items, db = pool) {
         // Cargo nuevo: prestaciones por defecto, con ICBF/SENA/salud según la exoneración (salario < 10 SMMLV → 0)
         if (it.action === 'agregar') {
           const PP = require('./payrollParams');
-          const def = { pct_prima: 8.333, pct_vacaciones: 4.167, pct_cesantias: 8.333, pct_int_cesantias: 1.0, pct_arl: 0.522, pct_pension: 12.0, pct_ccf: 4.0, ...PP.parafiscalesFor(after.salario_base, await PP.getParams()) };
+          const def = { pct_prima: 8.333333, pct_vacaciones: 4.166667, pct_cesantias: 8.333333, pct_int_cesantias: 1.0, pct_arl: 0.522, pct_pension: 12.0, pct_ccf: 4.0, ...PP.parafiscalesFor(after.salario_base, await PP.getParams()) };
           for (const [k, v] of Object.entries(def)) if (after[k] === undefined || after[k] === null) after[k] = v;
         }
         Object.assign(after, calcPayroll(after, pm));

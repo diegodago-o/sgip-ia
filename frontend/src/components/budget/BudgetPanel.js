@@ -397,6 +397,8 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
 // Regla de exoneración (art. 114-1 E.T.): salario < 10 SMMLV → la empresa no paga ICBF, SENA ni salud.
 // Misma regla que backend/src/services/payrollParams.js; pp = parámetros vigentes { smmlv, aux_transporte, tope_exoneracion, tope_aux_transporte }.
 const PARAF_FULL = { pct_icbf: 3.0, pct_sena: 2.0, pct_salud: 8.5 };
+// 8,333333 = 1/12 (prima, cesantías) y 4,166667 = 15/360 (vacaciones): fracción exacta, igual que calcPayroll en el backend
+const exactPct = v => { const n = parseFloat(v) || 0; if (Math.abs(n - 100 / 12) < 0.000002) return 100 / 12; if (Math.abs(n - 1500 / 360) < 0.000002) return 1500 / 360; return n; };
 const isExempt = (salario, pp) => !!pp && (parseFloat(salario) || 0) > 0 && (parseFloat(salario) || 0) < pp.tope_exoneracion;
 const parafSum = r => (parseFloat(r.pct_icbf) || 0) + (parseFloat(r.pct_sena) || 0) + (parseFloat(r.pct_salud) || 0);
 const auxSuggested = (salario, pp) => (pp && (parseFloat(salario) || 0) > 0 && (parseFloat(salario) || 0) <= pp.tope_aux_transporte ? pp.aux_transporte : 0);
@@ -599,7 +601,7 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, pp = 
   const [form, setForm] = useState({
     cargo: entry?.cargo||'', cantidad: entry?.cantidad||1, salario_base: entry?.salario_base||'', aux_transporte: entry?.aux_transporte||0,
     mes_inicio: entry?.mes_inicio||1, mes_fin: entry?.mes_fin||'',
-    pct_prima:entry?.pct_prima??8.333, pct_vacaciones:entry?.pct_vacaciones??4.167, pct_cesantias:entry?.pct_cesantias??8.333,
+    pct_prima:entry?.pct_prima??8.333333, pct_vacaciones:entry?.pct_vacaciones??4.166667, pct_cesantias:entry?.pct_cesantias??8.333333,
     pct_int_cesantias:entry?.pct_int_cesantias??1.0, pct_arl:entry?.pct_arl??0.522, pct_pension:entry?.pct_pension??12.0,
     pct_ccf:entry?.pct_ccf??4.0, pct_icbf:entry?.pct_icbf??3.0, pct_sena:entry?.pct_sena??2.0, pct_salud:entry?.pct_salud??8.5,
   });
@@ -626,7 +628,7 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, pp = 
   const applyRule = () => { setForm(d => ({ ...d, pct_icbf: 0, pct_sena: 0, pct_salud: 0 })); setTouched(t => ({ ...t, pct_icbf: false, pct_sena: false, pct_salud: false })); };
 
   const base = parseFloat(form.salario_base) || 0, aux = parseFloat(form.aux_transporte) || 0;
-  const prestPct = ['pct_prima','pct_vacaciones','pct_cesantias','pct_int_cesantias','pct_arl','pct_pension','pct_ccf','pct_icbf','pct_sena','pct_salud'].reduce((t,k)=>t+(parseFloat(form[k])||0),0);
+  const prestPct = ['pct_prima','pct_vacaciones','pct_cesantias','pct_int_cesantias','pct_arl','pct_pension','pct_ccf','pct_icbf','pct_sena','pct_salud'].reduce((t,k)=>t+exactPct(form[k]),0);
   const costoMensual = base + aux + base * prestPct / 100;
   const mesesVinc = Math.max(1, (parseInt(form.mes_fin) || projectMonths) - (parseInt(form.mes_inicio) || 1) + 1);
   const exempt = isExempt(base, pp);
@@ -689,7 +691,7 @@ function PayrollModal({ entry, projectId, projectMonths, startDate = null, pp = 
                 {prestLabels.map(([key,label])=>(
                   <div key={key} className="flex items-center justify-between">
                     <label className="text-xs text-surface-500">{label}</label>
-                    <input type="number" step="0.001" value={form[key]} onChange={set(key)} className="w-20 px-2 py-1 text-xs text-right border border-surface-200 rounded"/>
+                    <input type="number" step="any" value={form[key]} onChange={set(key)} className="w-20 px-2 py-1 text-xs text-right border border-surface-200 rounded"/>
                   </div>
                 ))}
               </div>

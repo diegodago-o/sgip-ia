@@ -51,7 +51,7 @@ export default function BudgetFichaModal({ projectId, projectName, onClose }) {
   const rows = useMemo(() => {
     if (!data) return [];
     const allZero = key => (data.columns || []).every(c => Math.abs(parseFloat(c.values[key]) || 0) < 1);
-    return data.rows.filter(r => !(r.key === 'puc' && allZero('puc')) && !(r.onlyExec && allZero(r.key)));
+    return data.rows.filter(r => !((r.hideIfZero || r.onlyExec) && allZero(r.key)));
   }, [data]);
   const mainRows = rows.filter(r => !r.pct);
   const pctRows = rows.filter(r => r.pct);
@@ -167,7 +167,7 @@ export default function BudgetFichaModal({ projectId, projectName, onClose }) {
               <span><span className="inline-block w-3 h-3 align-middle rounded-sm ring-2 ring-inset ring-blue-500 bg-blue-50 mr-1" /> Cambió respecto a la columna anterior</span>
               <span><span className="inline-block w-3 h-3 align-middle rounded-sm bg-lime-200 mr-1" /> Resultado (UC, UD, UR)</span>
               <span><span className="inline-block w-3 h-3 align-middle rounded-sm bg-emerald-50 border border-emerald-200 mr-1" /> Ejecutado: ingresos facturados y egresos registrados en seguimiento; % sobre el presupuesto vigente</span>
-              <span>R = retefuente presupuestada (flujo de ingresos) o deducción "Retenciones"; AF y GNC desde Deducciones</span>
+              <span>Ingresos sin IVA · UD = UC − R · UR = UC − GNC · R = retefuente del flujo o deducción "Retenciones" · AF informativo · Financieros = GMF del flujo</span>
             </div>
           )}
         </div>

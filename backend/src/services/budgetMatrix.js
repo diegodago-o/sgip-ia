@@ -12,14 +12,18 @@
 const pool = require('../config/database');
 const V = require('./budgetVersions');
 const { getProjectCalendar, monthOfDate } = require('./projectMonths');
+const F = require('./budgetFicha');
 
 const num = v => (v == null || v === '' ? 0 : parseFloat(v) || 0);
 const r2 = v => Math.round(v * 100) / 100;
 
 const EXP_CATS = [
   { key: 'arriendo_equipos', code: '5120', label: 'Arrendamientos y equipos' },
-  { key: 'gastos_legales', code: '5130', label: 'Gastos legales y seguros' },
+  { key: 'gastos_legales', code: '5130', label: 'Seguros' },
   { key: 'servicios_publicos', code: '5135', label: 'Servicios públicos' },
+  { key: 'legales', code: '5140', label: 'Gastos legales' },
+  { key: 'mantenimiento', code: '5145', label: 'Mantenimiento y reparaciones' },
+  { key: 'adecuacion', code: '5150', label: 'Adecuación e instalación' },
   { key: 'gastos_viaje', code: '5155', label: 'Gastos de viaje' },
   { key: 'activos_fijos', code: '5160', label: 'Activos fijos (gasto)' },
   { key: 'otros', code: '5195', label: 'Diversos' },
@@ -60,14 +64,16 @@ async function buildMatrix(pid) {
   const push = (row) => { rows.push({ planned: zero(), executed: zero(), level: 0, ...row }); return rows[rows.length - 1]; };
 
   // ── Ingresos ──
-  const ingresos = push({ key: 'ingresos', code: '4', label: 'INGRESOS', group: 'ingresos', bold: true, level: 0 });
-  const ingOp = push({ key: 'ingresos_op', code: '41', label: 'Operacionales (sin IVA)', group: 'ingresos', level: 1 });
-  const iva = push({ key: 'iva', code: '', label: 'IVA', group: 'ingresos', level: 1 });
-  const rfPlan = zero();
+  // Ingresos (cuenta 4) = valor sin IVA, como el formato FO02
+  const ingresos = push({ key: 'ingresos', code: '4', label: 'INGRESOS (sin IVA)', group: 'ingresos', bold: true, level: 0 });
+  const ingOp = push({ key: 'ingresos_op', code: '41', label: 'Operacionales', group: 'ingresos', level: 1 });
+  const rfPlan = zero(), gmfPlan = zero(), estPlan = zero(), gmfExec = zero();
+  const skipGmf = F.hasPuc5305(snap); // la cuenta 5305 ya está en Cuentas PUC: no duplicar
   for (const s of snap.income_schedule || []) {
     addTo(ingOp.planned, s.mes, s.valor_sin_iva);
-    addTo(iva.planned, s.mes, s.valor_iva);
     addTo(rfPlan, s.mes, num(s.valor_sin_iva) * num(s.retefuente_pct) / 100);
+    if (!skipGmf) addTo(gmfPlan, s.mes, F.gmfOf(s));
+    addTo(estPlan, s.mes, F.estampillasOf(s));
   }
 
   // Ejecutado de ingresos: pagos (no borrador / rechazado). Mes = flujo vinculado o fecha del pago.
@@ -75,12 +81,12 @@ async function buildMatrix(pid) {
   let pays = [];
   try {
     [pays] = await pool.execute(
-      `SELECT p.id, p.status, p.base_value, p.iva_value, p.gross_value, p.retefuente_value, p.invoice_date, p.period_to, p.period_from, p.paid_date, p.created_at,
+      `SELECT p.id, p.status, p.base_value, p.iva_value, p.gross_value, p.retefuente_value, IFNULL(p.gmf_value,0) AS gmf_value, p.invoice_date, p.period_to, p.period_from, p.paid_date, p.created_at,
               s.mes AS sched_mes
        FROM payments p LEFT JOIN budget_income_schedule s ON s.id = p.schedule_id AND s.project_id = p.project_id
        WHERE p.project_id = ? AND p.status NOT IN ('borrador','rechazado')`, [pid]);
   } catch {
-    [pays] = await pool.execute(`SELECT id, status, base_value, iva_value, gross_value, retefuente_value, invoice_date, period_to, period_from, paid_date, created_at, NULL AS sched_mes FROM payments WHERE project_id = ? AND status NOT IN ('borrador','rechazado')`, [pid]).catch(() => [[]]);
+    [pays] = await pool.execute(`SELECT id, status, base_value, iva_value, gross_value, retefuente_value, 0 AS gmf_value, invoice_date, period_to, period_from, paid_date, created_at, NULL AS sched_mes FROM payments WHERE project_id = ? AND status NOT IN ('borrador','rechazado')`, [pid]).catch(() => [[]]);
   }
   const incomeMonths = []; // para prorratear AF/GNC ejecutados
   for (const p of pays) {
@@ -89,12 +95,12 @@ async function buildMatrix(pid) {
     if (!m) m = monthOfDate(cal.start_date, p.period_from || p.period_to || p.invoice_date || p.paid_date || p.created_at);
     if (!m) m = cal.current_month || 1;
     addTo(ingOp.executed, m, p.base_value);
-    addTo(iva.executed, m, p.iva_value);
     addTo(rfExec, m, p.retefuente_value);
+    addTo(gmfExec, m, p.gmf_value);
     incomeMonths.push(clamp(m));
   }
-  ingresos.planned = sumArr([ingOp.planned, iva.planned]);
-  ingresos.executed = sumArr([ingOp.executed, iva.executed]);
+  ingresos.planned = [...ingOp.planned];
+  ingresos.executed = [...ingOp.executed];
 
   // ── Gastos ──
   const gastos = push({ key: 'gastos', code: '5', label: 'GASTOS', group: 'gastos', bold: true, level: 0 });
@@ -136,6 +142,10 @@ async function buildMatrix(pid) {
     addCategory({ key: cat.key, code: cat.code, label: cat.label },
       items.map(e => ({ key: `expenses-${e.id}`, code: '', label: e.label, fuente: 'expenses', item_id: e.id, planned: spread(e, num(e.valor_mensual)), executed: execOf('expenses', e.id) })));
   }
+  // Estampillas y gastos financieros (GMF) salen del flujo de ingresos: filas sin ítems
+  const flat = (meta, planned, executed) => { const row = push({ ...meta, group: 'gastos', level: 1, children: 0 }); row.planned = planned; row.executed = executed; catRows.push(row); };
+  if (estPlan.some(x => Math.abs(x) >= 1)) flat({ key: 'estampillas', code: '5195', label: 'Estampillas' }, estPlan.map(Math.round), zero());
+  flat({ key: 'financieros', code: '5305', label: 'Financieros (GMF)' }, gmfPlan.map(Math.round), gmfExec);
   const puc = (snap.puc_accounts || []).filter(a => String(a.cuenta || '').startsWith('5') && !a.es_subtotal && num(a.valor) !== 0);
   if (puc.length) {
     addCategory({ key: 'puc', code: '5xxx', label: 'Cuentas PUC directas (prorrateadas)' },
@@ -161,16 +171,16 @@ async function buildMatrix(pid) {
   const R = push({ key: 'retenciones', code: 'R', label: 'Retenciones (retefuente)', group: 'resultado', level: 1 });
   R.planned = tot(rfPlan) > 0 ? rfPlan.map(Math.round) : prorate(dedPlan.retencion, ingresos.planned);
   R.executed = rfExec;
-  const AF = push({ key: 'activos_fijos', code: 'AF', label: 'Activos fijos', group: 'resultado', level: 1 });
+  const AF = push({ key: 'activos_fijos', code: 'AF', label: 'Activos fijos (informativo)', group: 'resultado', level: 1 });
   AF.planned = prorate(dedPlan.activo_fijo, ingresos.planned);
   AF.executed = prorate(dedPlan.activo_fijo, ingresos.executed).map((v, i) => (ingresos.executed[i] ? v : 0));
-  const ud = push({ key: 'ud', code: 'UD', label: 'UTILIDAD DISTRIBUIBLE (4-5-R-AF)', group: 'resultado', bold: true, highlight: true });
-  ud.planned = sub(sub(uc.planned, R.planned), AF.planned); ud.executed = sub(sub(uc.executed, R.executed), AF.executed);
+  const ud = push({ key: 'ud', code: 'UD', label: 'UTILIDAD DISTRIBUIBLE (4-5-R)', group: 'resultado', bold: true, highlight: true });
+  ud.planned = sub(uc.planned, R.planned); ud.executed = sub(uc.executed, R.executed);
   const GNC = push({ key: 'gnc', code: 'GNC', label: 'Gastos no contabilizados', group: 'resultado', level: 1 });
   GNC.planned = prorate(dedPlan.gnc, ingresos.planned);
   GNC.executed = prorate(dedPlan.gnc, ingresos.executed).map((v, i) => (ingresos.executed[i] ? v : 0));
-  const ur = push({ key: 'ur', code: 'UR', label: 'UTILIDAD REAL (UD-GNC)', group: 'resultado', bold: true, highlight: true });
-  ur.planned = sub(ud.planned, GNC.planned); ur.executed = sub(ud.executed, GNC.executed);
+  const ur = push({ key: 'ur', code: 'UR', label: 'UTILIDAD REAL (4-5-GNC)', group: 'resultado', bold: true, highlight: true });
+  ur.planned = sub(uc.planned, GNC.planned); ur.executed = sub(uc.executed, GNC.executed);
 
   const pctRow = (key, label, src) => {
     const row = push({ key, code: '', label, group: 'pct', pct: true });
@@ -182,8 +192,8 @@ async function buildMatrix(pid) {
     return row;
   };
   pctRow('uc_pct', 'UTILIDAD CONTABLE (4-5)', uc);
-  pctRow('ud_pct', 'UTILIDAD DISTRIBUIBLE (4-5-R-AF)', ud);
-  pctRow('ur_pct', 'UTILIDAD REAL (UD-GNC)', ur);
+  pctRow('ud_pct', 'UTILIDAD DISTRIBUIBLE (4-5-R)', ud);
+  pctRow('ur_pct', 'UTILIDAD REAL (4-5-GNC)', ur);
 
   for (const row of rows) {
     row.planned = row.planned.map(r2); row.executed = row.executed.map(r2);

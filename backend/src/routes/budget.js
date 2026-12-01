@@ -45,12 +45,14 @@ router.get('/:projectId/summary', [param('projectId').isInt()], async (req, res)
     const [incomeCount] = await pool.execute('SELECT COUNT(*) as c FROM budget_income WHERE project_id = ?', [pid]);
     const [expTotalRow] = await pool.execute('SELECT COALESCE(SUM(valor_total),0) as total FROM budget_expenses WHERE project_id = ?', [pid]);
 
-    const totalIngresos = parseFloat(income[0].total);
+    // Totales con las reglas de la ficha comité / formato FO02: ingresos sin IVA, egresos = cuenta 5 completa, margen = UC
+    const fv = require('../services/budgetFicha').valuesFromSnapshot(await require('../services/budgetVersions').snapshot(pid));
+    const totalIngresos = fv.ingresos;
     const totalPayroll = parseFloat(payroll[0].total);
     const totalContractors = parseFloat(contractors[0].total);
     const totalExpenses = parseFloat(expTotalRow[0].total);
-    const totalEgresos = totalPayroll + totalContractors + totalExpenses;
-    const margen = totalIngresos - totalEgresos;
+    const totalEgresos = fv.gastos;
+    const margen = fv.uc;
 
     const initialized = incomeCount[0].c > 0 || payroll[0].count > 0 || contractors[0].count > 0;
 
@@ -64,6 +66,7 @@ router.get('/:projectId/summary', [param('projectId').isInt()], async (req, res)
         total_contractors: totalContractors, contractors_count: contractors[0].count,
         expenses_by_category: expenses,
         total_expenses: totalExpenses,
+        total_financieros: fv.financieros, total_estampillas: fv.estampillas, total_puc: fv.puc, total_iva: fv.iva,
         total_egresos: totalEgresos,
         margen,
         margen_pct: totalIngresos > 0 ? ((margen / totalIngresos) * 100) : 0,
@@ -388,7 +391,7 @@ router.delete('/:projectId/contractors/:id', roleMiddleware('admin', 'director')
 // ═══════════════════════════════════════════
 // EXPENSES CRUD
 // ═══════════════════════════════════════════
-const EXPENSE_CATS = ['arriendo_equipos','gastos_legales','servicios_publicos','gastos_viaje','activos_fijos','otros'];
+const EXPENSE_CATS = ['arriendo_equipos','gastos_legales','servicios_publicos','legales','mantenimiento','adecuacion','gastos_viaje','activos_fijos','otros'];
 
 router.get('/:projectId/expenses', [param('projectId').isInt()], async (req, res) => {
   if (!validate(req, res)) return;
@@ -510,11 +513,11 @@ router.post('/:projectId/income-schedule', async (req, res) => {
       `INSERT INTO budget_income_schedule
          (project_id, tipo_pago, mes, descripcion, valor_sin_iva, valor_iva, valor_con_iva,
           estado, fecha_estimada, notas, sort_order,
-          retefuente_pct, reteica_pct, reteiva_pct, gmf_pct)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          retefuente_pct, reteica_pct, reteiva_pct, gmf_pct, estampillas_pct)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [pid, b.tipo_pago||'mensual', b.mes||null, b.descripcion||null, sinIva, iva, conIva,
        b.estado||'pendiente', b.fecha_estimada||null, b.notas||null, ms[0].s,
-       rfPct, ricaPct, rivaPct, gmfPct]
+       rfPct, ricaPct, rivaPct, gmfPct, parseFloat(b.estampillas_pct) || 0]
     );
     const [rows] = await pool.execute('SELECT * FROM budget_income_schedule WHERE id=?', [r.insertId]);
     res.status(201).json({ data: rows[0] });
@@ -546,6 +549,7 @@ router.put('/:projectId/income-schedule/:id', async (req, res) => {
     if (b.reteica_pct    !== undefined) { f.push('reteica_pct=?');    v.push(parseFloat(b.reteica_pct)    || 0); }
     if (b.reteiva_pct    !== undefined) { f.push('reteiva_pct=?');    v.push(parseFloat(b.reteiva_pct)    || 0); }
     if (b.gmf_pct        !== undefined) { f.push('gmf_pct=?');        v.push(parseFloat(b.gmf_pct)        || 0); }
+    if (b.estampillas_pct !== undefined) { f.push('estampillas_pct=?'); v.push(parseFloat(b.estampillas_pct) || 0); }
     if (f.length === 0) return res.status(400).json({ error: 'Nada que actualizar' });
     v.push(req.params.id, req.params.projectId);
     await pool.execute(`UPDATE budget_income_schedule SET ${f.join(',')} WHERE id=? AND project_id=?`, v);
@@ -587,7 +591,8 @@ router.post('/:projectId/income-schedule/generate', async (req, res) => {
     const cal = await getProjectCalendar(parseInt(pid));
     const pm = cal.project_months;
     const { valor_mensual_sin_iva, tipo_pago, aplica_iva,
-            retefuente_pct, reteica_pct, reteiva_pct, gmf_pct } = req.body;
+            retefuente_pct, reteica_pct, reteiva_pct, gmf_pct, estampillas_pct } = req.body;
+    const estPct  = parseFloat(estampillas_pct) || 0;
     const aplicaIva = aplica_iva !== false && aplica_iva !== 'false' && aplica_iva !== 0;
     const rfPct   = parseFloat(retefuente_pct) || 0;
     const ricaPct = parseFloat(reteica_pct)    || 0;
@@ -607,10 +612,10 @@ router.post('/:projectId/income-schedule/generate', async (req, res) => {
         await pool.execute(
           `INSERT INTO budget_income_schedule
              (project_id, tipo_pago, mes, descripcion, valor_sin_iva, valor_iva, valor_con_iva,
-              sort_order, retefuente_pct, reteica_pct, reteiva_pct, gmf_pct)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+              sort_order, retefuente_pct, reteica_pct, reteiva_pct, gmf_pct, estampillas_pct)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [pid, 'mensual', m, `Pago mensual - ${monthLabel(cal.start_date, m)}`, sinIva, iva, sinIva + iva, m,
-           rfPct, ricaPct, rivaPct, gPct]
+           rfPct, ricaPct, rivaPct, gPct, estPct]
         );
       }
     } else if (tipo_pago === 'unico') {
@@ -624,10 +629,10 @@ router.post('/:projectId/income-schedule/generate', async (req, res) => {
       await pool.execute(
         `INSERT INTO budget_income_schedule
            (project_id, tipo_pago, mes, descripcion, valor_sin_iva, valor_iva, valor_con_iva,
-            sort_order, retefuente_pct, reteica_pct, reteiva_pct, gmf_pct)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+            sort_order, retefuente_pct, reteica_pct, reteiva_pct, gmf_pct, estampillas_pct)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [pid, 'unico', pm, 'Pago único al finalizar', sinIva, iva, sinIva + iva, 1,
-         rfPct, ricaPct, rivaPct, gPct]
+         rfPct, ricaPct, rivaPct, gPct, estPct]
       );
     }
 
@@ -819,15 +824,21 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
     const tPayroll = parseFloat(payroll[0].t);
     const tContractors = parseFloat(contractors[0].t);
     const tExpenses = parseFloat(expTotal[0].t);
-    const totalGastos = totalPucGastos + tPayroll + tContractors + tExpenses;
+    // Gastos financieros (5305): GMF del flujo sobre el ingreso sin IVA (formato FO02); no se calcula si la cuenta 5305 ya está en PUC.
+    // Estampillas: % del flujo sobre el ingreso sin IVA.
+    const FV = require('../services/budgetFicha');
+    const gastosFinancieros = FV.hasPuc5305({ puc_accounts: pucRows }) ? 0 : Math.round(incomeSchedule.reduce((s, r) => s + FV.gmfOf(r), 0));
+    const estampillas = Math.round(incomeSchedule.reduce((s, r) => s + FV.estampillasOf(r), 0));
+    const totalGastos = totalPucGastos + tPayroll + tContractors + tExpenses + gastosFinancieros + estampillas;
 
     // Deductions
     const [deductions] = await pool.execute('SELECT * FROM budget_deductions WHERE project_id=? ORDER BY sort_order', [pid]);
-    const gananciaContable = totalConIva - totalGastos;
+    // Ingresos del proyecto (cuenta 4) = valor sin IVA
+    const gananciaContable = ingresosSinIva - totalGastos;
 
     const calcDed = deductions.map(d => {
       let sugerido = parseFloat(d.valor || 0);
-      if (d.porcentaje && d.base_calculo === 'ingresos') sugerido = totalConIva * parseFloat(d.porcentaje) / 100;
+      if (d.porcentaje && d.base_calculo === 'ingresos') sugerido = ingresosSinIva * parseFloat(d.porcentaje) / 100;
       else if (d.porcentaje && d.base_calculo === 'ganancia_contable') sugerido = gananciaContable * parseFloat(d.porcentaje) / 100;
       const final_val = parseFloat(d.valor || 0) > 0 ? parseFloat(d.valor) : sugerido;
       return { ...d, valor_sugerido: Math.round(sugerido * 100) / 100, valor_final: Math.round(final_val * 100) / 100 };
@@ -846,7 +857,7 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
           COALESCE(SUM(valor_sin_iva * retefuente_pct / 100), 0) AS retefuente,
           COALESCE(SUM(valor_sin_iva * reteica_pct    / 100), 0) AS reteica,
           COALESCE(SUM(valor_iva     * reteiva_pct    / 100), 0) AS reteiva,
-          COALESCE(SUM(valor_con_iva * gmf_pct        / 100), 0) AS gmf
+          COALESCE(SUM(valor_sin_iva * gmf_pct        / 100), 0) AS gmf
         FROM budget_income_schedule WHERE project_id = ?`, [pid]);
       rfPres   = Math.round(parseFloat(schedTax[0].retefuente || 0));
       ricaPres = Math.round(parseFloat(schedTax[0].reteica    || 0));
@@ -854,18 +865,20 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
       gmfPres  = Math.round(parseFloat(schedTax[0].gmf        || 0));
     } catch {}
 
-    // UC: ganancia contable (4−5, sin retenciones)
-    // UD: ganancia distribuible (4−5−RF−AF): solo RETEFUENTE como R, activos fijos como AF
-    // UR: ganancia real (UD − GNC)
-    const gananciaDistribuible = gananciaContable - rfPres - activosFijos;
-    const gananciaReal = gananciaDistribuible - gnc;
+    // Cascada del formato FO02:
+    // UC: ganancia contable (4−5) · UD: ganancia distribuible (UC − RETEFUENTE) · UR: ganancia real (UC − GNC)
+    // Los activos fijos (AF) son informativos: no se restan.
+    // R = retefuente del flujo; si el flujo no tiene %, la deducción "Retenciones" (misma regla que la ficha comité)
+    if (rfPres <= 0 && retenciones > 0) rfPres = Math.round(retenciones);
+    const gananciaDistribuible = gananciaContable - rfPres;
+    const gananciaReal = gananciaContable - gnc;
 
     // ── EJECUCIÓN REAL ──────────────────────────────────────────────────────────
     // Ingresos reales: pagos cobrados (payments tabla)
     let pagosCobrados = 0, pagosFacturados = 0, pagosPendientes = 0;
     try {
       const [pays] = await pool.execute(
-        `SELECT status, COALESCE(SUM(gross_value),0) as gross FROM payments WHERE project_id=? GROUP BY status`, [pid]);
+        `SELECT status, COALESCE(SUM(base_value),0) as gross FROM payments WHERE project_id=? GROUP BY status`, [pid]); // base sin IVA
       pays.forEach(p => {
         if (p.status === 'pagado') pagosCobrados += parseFloat(p.gross);
         // pagosFacturados = solo estados activos (excluye borrador y rechazado)
@@ -923,14 +936,17 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
       baseRealCobrado = Math.round(parseFloat(payTax[0].base_cobrado || 0));
     } catch {}
 
+    // GMF real de los pagos = gasto financiero ejecutado (cuenta 5305)
+    egresosEjecutados += gmfReal; ejecByFuente.financieros = gmfReal;
+
     // ── CASCADA REAL UC / UD / UR (misma lógica que presupuesto) ─────────────
     // 4 real = pagosFacturados (todos los estados activos: presentado/en_revision/aprobado/pagado)
     // 5 real = egresos ejecutados
     const ucReal   = pagosFacturados - egresosEjecutados;
     // UD real = UC real − RETEFUENTE real − Activos Fijos (del presupuesto)
-    const udReal   = ucReal - rfReal - activosFijos;
-    // UR real = UD real − GNC (del presupuesto)
-    const urReal   = udReal - gnc;
+    const udReal   = ucReal - rfReal;
+    // UR real = UC real − GNC (del presupuesto)
+    const urReal   = ucReal - gnc;
     const margenUcReal = pagosFacturados > 0 ? (ucReal / pagosFacturados * 100) : 0;
     const margenUdReal = pagosFacturados > 0 ? (udReal / pagosFacturados * 100) : 0;
 
@@ -940,7 +956,7 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
     const gananciaDistReal  = resultadoOpReal  - rfReal;
 
     // Si no hay pagos registrados, usar ingresos del schedule como referencia
-    const ingresosRealesRef = pagosFacturados > 0 ? pagosFacturados : totalConIva;
+    const ingresosRealesRef = pagosFacturados > 0 ? pagosFacturados : ingresosSinIva;
     const gananciaEjecucion = ingresosRealesRef - egresosEjecutados;
     const margenEjecucion   = ingresosRealesRef > 0 ? (gananciaEjecucion / ingresosRealesRef * 100) : 0;
 
@@ -949,11 +965,11 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
       income_schedule: incomeSchedule, sched_sin_iva: schedSinIva, sched_iva: schedIva, sched_con_iva: schedConIva,
       puc_accounts: pucRows, total_puc_gastos: totalPucGastos,
       total_payroll: tPayroll, total_contractors: tContractors, total_expenses: tExpenses,
-      expenses_by_category: expByCat, total_gastos: totalGastos,
+      expenses_by_category: expByCat, gastos_financieros: gastosFinancieros, estampillas, total_gastos: totalGastos,
       deductions: calcDed, retenciones, activos_fijos: activosFijos, gnc,
-      ganancia_contable: gananciaContable, ganancia_contable_pct: totalConIva > 0 ? gananciaContable/totalConIva*100 : 0,
-      ganancia_distribuible: gananciaDistribuible, ganancia_distribuible_pct: totalConIva > 0 ? gananciaDistribuible/totalConIva*100 : 0,
-      ganancia_real: gananciaReal, ganancia_real_pct: totalConIva > 0 ? gananciaReal/totalConIva*100 : 0,
+      ganancia_contable: gananciaContable, ganancia_contable_pct: ingresosSinIva > 0 ? gananciaContable/ingresosSinIva*100 : 0,
+      ganancia_distribuible: gananciaDistribuible, ganancia_distribuible_pct: ingresosSinIva > 0 ? gananciaDistribuible/ingresosSinIva*100 : 0,
+      ganancia_real: gananciaReal, ganancia_real_pct: ingresosSinIva > 0 ? gananciaReal/ingresosSinIva*100 : 0,
       // Retenciones presupuestadas por tipo (del schedule)
       retenciones_pres: {
         retefuente: rfPres,
@@ -991,7 +1007,7 @@ router.get('/:projectId/financial-summary', [param('projectId').isInt()], async 
         margen_uc_real: margenUcReal,
         margen_ud_real: margenUdReal,
         // Comparación vs presupuesto
-        desviacion_ingresos: ingresosRealesRef - totalConIva,
+        desviacion_ingresos: ingresosRealesRef - ingresosSinIva,
         desviacion_egresos:  egresosEjecutados - totalGastos,
         desviacion_ganancia: gananciaEjecucion - gananciaContable,
         desviacion_ud:       udReal - gananciaDistribuible,

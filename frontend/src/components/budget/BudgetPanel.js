@@ -39,8 +39,11 @@ function LockedNote() {
 
 const EXP_CATS = [
   { key:'arriendo_equipos', label:'Arriendo y Equipos', icon:'🏢' },
-  { key:'gastos_legales', label:'Gastos Legales y Seguros', icon:'⚖️' },
+  { key:'gastos_legales', label:'Seguros (5130)', icon:'🛡️' },
   { key:'servicios_publicos', label:'Servicios Públicos', icon:'💡' },
+  { key:'legales', label:'Gastos Legales (5140)', icon:'⚖️' },
+  { key:'mantenimiento', label:'Mantenimiento y Reparaciones (5145)', icon:'🔧' },
+  { key:'adecuacion', label:'Adecuación e Instalación (5150)', icon:'🏗️' },
   { key:'gastos_viaje', label:'Gastos de Viaje', icon:'✈️' },
   { key:'activos_fijos', label:'Activos Fijos', icon:'🖥️' },
   { key:'otros', label:'Otros Gastos', icon:'📦' },
@@ -78,6 +81,7 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
   const [genReteica, setGenReteica] = useState('');
   const [genReteiva, setGenReteiva] = useState('');
   const [genGmf, setGenGmf] = useState('');
+  const [genEstampillas, setGenEstampillas] = useState('');
   const [addingSched, setAddingSched] = useState(false);
   const [newSched, setNewSched] = useState({ tipo_pago:'hito', mes:'', descripcion:'', valor_sin_iva:'', aplica_iva: true, retefuente_pct:'', reteica_pct:'', reteiva_pct:'', gmf_pct:'' });
   const [editSchedId, setEditSchedId] = useState(null);
@@ -91,7 +95,7 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
   }, [projectId]);
   useEffect(()=>{load();},[load]);
 
-  const handleGenerate = async () => { if (!genVal) return; try { await budgetAPI.incomeScheduleGenerate(projectId, { tipo_pago: genType, valor_mensual_sin_iva: parseFloat(genVal)||0, aplica_iva: genAplicaIva, retefuente_pct: parseFloat(genRetefuente)||0, reteica_pct: parseFloat(genReteica)||0, reteiva_pct: parseFloat(genReteiva)||0, gmf_pct: parseFloat(genGmf)||0 }); setShowGenerate(false); load(); } catch(e) { alert(e.response?.data?.error||'Error'); } };
+  const handleGenerate = async () => { if (!genVal) return; try { await budgetAPI.incomeScheduleGenerate(projectId, { tipo_pago: genType, valor_mensual_sin_iva: parseFloat(genVal)||0, aplica_iva: genAplicaIva, retefuente_pct: parseFloat(genRetefuente)||0, reteica_pct: parseFloat(genReteica)||0, reteiva_pct: parseFloat(genReteiva)||0, gmf_pct: parseFloat(genGmf)||0, estampillas_pct: parseFloat(genEstampillas)||0 }); setShowGenerate(false); load(); } catch(e) { alert(e.response?.data?.error||'Error'); } };
   const handleAddSched = async () => { if (!newSched.valor_sin_iva) return; try { await budgetAPI.incomeScheduleAdd(projectId, newSched); setNewSched({ tipo_pago:'hito', mes:'', descripcion:'', valor_sin_iva:'' }); setAddingSched(false); load(); } catch(e) { alert(e.response?.data?.error||'Error'); } };
   const handleSaveSched = async (id) => { try { await budgetAPI.incomeScheduleUpdate(projectId, id, { ...editSchedData, valor_sin_iva: parseFloat(editSchedData.valor_sin_iva)||0, aplica_iva: editSchedData.aplica_iva !== false }); setEditSchedId(null); load(); } catch(e) { alert(e.response?.data?.error||'Error al guardar'); } };
   const handleDeleteSched = async (id) => { try { await budgetAPI.incomeScheduleDelete(projectId, id); load(); } catch(e) { alert(e.response?.data?.error||'Error al eliminar'); } };
@@ -163,7 +167,12 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
                 <div>
                   <label className="text-[10px] text-amber-700 font-semibold block mb-1">GMF ‰</label>
                   <input type="number" min="0" max="1" step="0.001" value={genGmf} onChange={e=>setGenGmf(e.target.value)} className="input-field text-xs text-right" placeholder="0.4"/>
-                  <p className="text-[9px] text-amber-500 mt-0.5">% del bruto</p>
+                  <p className="text-[9px] text-amber-500 mt-0.5">% del ingreso sin IVA · gasto 5305</p>
+                </div>
+                <div>
+                  <label className="text-[10px] text-amber-700 font-semibold block mb-1">ESTAMPILLAS %</label>
+                  <input type="number" min="0" max="100" step="0.001" value={genEstampillas} onChange={e=>setGenEstampillas(e.target.value)} className="input-field text-xs text-right" placeholder="0"/>
+                  <p className="text-[9px] text-amber-500 mt-0.5">% del ingreso sin IVA · gasto 5195</p>
                 </div>
               </div>
             </div>
@@ -246,7 +255,8 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
                   <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">RETEFUENTE %</label><input type="number" min="0" max="100" step="0.01" value={newSched.retefuente_pct} onChange={e=>setNewSched(d=>({...d,retefuente_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="3.5"/></div>
                   <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">RETEICA %</label><input type="number" min="0" max="100" step="0.001" value={newSched.reteica_pct} onChange={e=>setNewSched(d=>({...d,reteica_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0.8"/></div>
                   <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">RETEIVA %</label><input type="number" min="0" max="100" step="0.01" value={newSched.reteiva_pct} onChange={e=>setNewSched(d=>({...d,reteiva_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="15"/><p className="text-[9px] text-amber-500 mt-0.5">% del IVA</p></div>
-                  <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">GMF ‰</label><input type="number" min="0" max="1" step="0.001" value={newSched.gmf_pct} onChange={e=>setNewSched(d=>({...d,gmf_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0.4"/><p className="text-[9px] text-amber-500 mt-0.5">% del bruto</p></div>
+                  <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">GMF ‰</label><input type="number" min="0" max="1" step="0.001" value={newSched.gmf_pct} onChange={e=>setNewSched(d=>({...d,gmf_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0.4"/><p className="text-[9px] text-amber-500 mt-0.5">% sin IVA · 5305</p></div>
+                  <div><label className="text-[10px] text-amber-700 font-semibold block mb-1">ESTAMPILLAS %</label><input type="number" min="0" max="100" step="0.001" value={newSched.estampillas_pct||''} onChange={e=>setNewSched(d=>({...d,estampillas_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/><p className="text-[9px] text-amber-500 mt-0.5">% sin IVA · 5195</p></div>
                 </div>
               </div>
               {/* Footer */}
@@ -336,7 +346,8 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
                             <div><label className="block text-[9px] text-amber-600 mb-0.5">RETEFUENTE %</label><input type="number" min="0" max="100" step="0.01" value={editSchedData.retefuente_pct||''} onChange={e=>setEditSchedData(d=>({...d,retefuente_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
                             <div><label className="block text-[9px] text-amber-600 mb-0.5">RETEICA %</label><input type="number" min="0" max="100" step="0.001" value={editSchedData.reteica_pct||''} onChange={e=>setEditSchedData(d=>({...d,reteica_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
                             <div><label className="block text-[9px] text-amber-600 mb-0.5">RETEIVA % <span className="text-amber-400">(del IVA)</span></label><input type="number" min="0" max="100" step="0.01" value={editSchedData.reteiva_pct||''} onChange={e=>setEditSchedData(d=>({...d,reteiva_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
-                            <div><label className="block text-[9px] text-amber-600 mb-0.5">GMF ‰ <span className="text-amber-400">(del bruto)</span></label><input type="number" min="0" max="1" step="0.001" value={editSchedData.gmf_pct||''} onChange={e=>setEditSchedData(d=>({...d,gmf_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
+                            <div><label className="block text-[9px] text-amber-600 mb-0.5">GMF ‰ <span className="text-amber-400">(sin IVA · 5305)</span></label><input type="number" min="0" max="1" step="0.001" value={editSchedData.gmf_pct||''} onChange={e=>setEditSchedData(d=>({...d,gmf_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
+                            <div><label className="block text-[9px] text-amber-600 mb-0.5">ESTAMPILLAS % <span className="text-amber-400">(sin IVA · 5195)</span></label><input type="number" min="0" max="100" step="0.001" value={editSchedData.estampillas_pct||''} onChange={e=>setEditSchedData(d=>({...d,estampillas_pct:e.target.value}))} className="input-field text-xs text-right" placeholder="0"/></div>
                           </div>
                         </div>
                         {/* Fila 4: Botones alineados a la derecha */}
@@ -353,7 +364,7 @@ function IncomeTab({ projectId, projectMonths = 12, startDate = null, onUpdate, 
                   </tr>
                 ) : (
                   <tr key={s.id} className={`group border-b border-surface-50 hover:bg-surface-50 ${locked?'':'cursor-pointer'} ${idx%2===1?'bg-surface-50/30':''}`}
-                    onClick={()=>{if(locked)return;setEditSchedId(s.id);setEditSchedData({tipo_pago:s.tipo_pago,mes:s.mes,descripcion:s.descripcion||'',valor_sin_iva:parseFloat(s.valor_sin_iva)||0,estado:s.estado||'pendiente',aplica_iva:parseFloat(s.valor_iva||0)>0,retefuente_pct:s.retefuente_pct||0,reteica_pct:s.reteica_pct||0,reteiva_pct:s.reteiva_pct||0,gmf_pct:s.gmf_pct||0});}}>
+                    onClick={()=>{if(locked)return;setEditSchedId(s.id);setEditSchedData({tipo_pago:s.tipo_pago,mes:s.mes,descripcion:s.descripcion||'',valor_sin_iva:parseFloat(s.valor_sin_iva)||0,estado:s.estado||'pendiente',aplica_iva:parseFloat(s.valor_iva||0)>0,retefuente_pct:s.retefuente_pct||0,reteica_pct:s.reteica_pct||0,reteiva_pct:s.reteiva_pct||0,gmf_pct:s.gmf_pct||0,estampillas_pct:s.estampillas_pct||0});}}>
                     <td className="px-3 py-2"><span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${s.tipo_pago==='mensual'?'bg-blue-100 text-blue-700':s.tipo_pago==='hito'?'bg-amber-100 text-amber-700':'bg-purple-100 text-purple-700'}`}>{s.tipo_pago==='mensual'?'Mensual':s.tipo_pago==='hito'?'Hito':'Único'}</span></td>
                     <td className="px-3 py-2 text-center whitespace-nowrap">
                       {s.mes ? <><span className="font-mono text-xs text-surface-700">{s.mes}</span>{monthName(startDate, s.mes) && <span className="block text-[10px] text-brand-600 font-medium">{monthName(startDate, s.mes)}</span>}</> : <span className="text-xs text-surface-400">—</span>}
@@ -1552,8 +1563,8 @@ export default function BudgetPanel({ projectId, perms = {} }) {
 
       {/* Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100"><p className="text-[10px] text-emerald-600 font-semibold uppercase mb-0.5">Ingresos</p><p className="text-lg font-display font-bold text-emerald-700">{fm(s.total_ingresos)}</p></div>
-        <div className="p-3 bg-red-50 rounded-lg border border-red-100"><p className="text-[10px] text-red-600 font-semibold uppercase mb-0.5">Egresos</p><p className="text-lg font-display font-bold text-red-700">{fm(s.total_egresos)}</p></div>
+        <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100"><p className="text-[10px] text-emerald-600 font-semibold uppercase mb-0.5" title="Valor sin IVA del flujo de ingresos">Ingresos (sin IVA)</p><p className="text-lg font-display font-bold text-emerald-700">{fm(s.total_ingresos)}</p></div>
+        <div className="p-3 bg-red-50 rounded-lg border border-red-100"><p className="text-[10px] text-red-600 font-semibold uppercase mb-0.5" title="Nómina, honorarios, gastos operativos, estampillas, financieros (GMF) y cuentas PUC directas">Egresos</p><p className="text-lg font-display font-bold text-red-700">{fm(s.total_egresos)}</p></div>
         <div className={`p-3 rounded-lg border ${s.margen>=0?'bg-blue-50 border-blue-100':'bg-red-50 border-red-200'}`}><p className={`text-[10px] font-semibold uppercase mb-0.5 ${margenColor}`}>Margen ({s.margen_pct.toFixed(1)}%)</p><p className={`text-lg font-display font-bold ${margenColor}`}>{fm(s.margen)}</p></div>
         <div className="p-3 bg-surface-50 rounded-lg border border-surface-100" title={startDate ? `Mes 1 = ${monthName(startDate, 1)} (fecha de inicio ${fd(startDate)})` : 'El proyecto no tiene fecha de inicio: los meses se muestran como Mes 1, Mes 2...'}>
           <p className="text-[10px] text-surface-500 font-semibold uppercase mb-0.5">Plazo</p>
@@ -1659,12 +1670,15 @@ function FinancialSummaryTab({ projectId, perms }) {
         <>
           <div className="bg-white rounded-xl border border-surface-100 overflow-hidden text-sm">
             <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 font-bold">
-              <div className="flex items-center gap-3"><span className="text-xs font-mono text-emerald-600 w-12">4</span><span className="text-emerald-800">INGRESOS</span></div>
-              <span className="text-emerald-800 font-display">{fm(d.total_con_iva)}</span>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono text-emerald-600 w-12">4</span><span className="text-emerald-800">INGRESOS <span className="text-[10px] font-normal text-emerald-600">(sin IVA)</span></span></div>
+              <span className="text-emerald-800 font-display">{fm(d.ingresos_sin_iva)}</span>
             </div>
             <div className="flex items-center justify-between px-4 py-1.5 bg-emerald-50/50 border-b font-medium">
               <div className="flex items-center gap-3"><span className="text-xs font-mono text-surface-400 w-12">41</span><span className="text-surface-700">Operacionales</span></div>
-              <span className="text-surface-700">{fm(d.total_con_iva)}</span>
+              <span className="text-surface-700">{fm(d.ingresos_sin_iva)}</span>
+            </div>
+            <div className="flex items-center justify-between px-4 py-1 pl-12 text-[11px] border-b border-surface-50 text-surface-400">
+              <span>IVA facturado (informativo, no es ingreso del proyecto)</span><span>{fm(d.iva)}</span>
             </div>
             {d.income_rows?.filter(r => r.tipo === 'ingreso' && !r.es_iva && !r.es_total_con_iva).map(r => (
               <div key={r.id} className="flex items-center justify-between px-4 py-1 pl-12 text-xs border-b border-surface-50">
@@ -1689,6 +1703,8 @@ function FinancialSummaryTab({ projectId, perms }) {
               </div>
             ))}
             {d.total_expenses > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-8 text-xs border-b border-surface-50"><span className="text-surface-600">Gastos operativos</span><span className="text-surface-700 font-medium">{fm(d.total_expenses)}</span></div>}
+            {d.estampillas > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-8 border-b border-surface-50"><div className="flex items-center gap-3"><span className="text-xs font-mono text-surface-400 w-14">5195</span><span className="text-surface-600 text-xs">Estampillas</span></div><span className="text-surface-700 text-xs">{fm(d.estampillas)}</span></div>}
+            {d.gastos_financieros > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-8 border-b border-surface-50"><div className="flex items-center gap-3"><span className="text-xs font-mono text-surface-400 w-14">5305</span><span className="text-surface-600 text-xs">Financieros (GMF sobre ingresos)</span></div><span className="text-surface-700 text-xs">{fm(d.gastos_financieros)}</span></div>}
             {d.puc_accounts?.filter(a => a.cuenta.startsWith('5') && a.cuenta !== '5' && a.cuenta !== '5105' && parseFloat(a.valor||0) === 0).length > 0 && (
               <details className="border-b border-surface-50">
                 <summary className="px-4 py-1 pl-8 text-[10px] text-surface-300 cursor-pointer hover:text-surface-500">Cuentas PUC sin valor ({d.puc_accounts.filter(a => a.cuenta.startsWith('5') && a.cuenta !== '5' && a.cuenta !== '5105' && parseFloat(a.valor||0) === 0).length})</summary>
@@ -1713,14 +1729,14 @@ function FinancialSummaryTab({ projectId, perms }) {
             {/* AF = Activos Fijos de deducciones */}
             {d.deductions?.filter(x => x.tipo === 'activo_fijo').map(x => (
               <div key={x.id} className="flex items-center justify-between px-4 py-1.5 border-b border-surface-50 text-xs">
-                <div className="flex items-center gap-3"><span className="font-mono text-surface-400 w-12">AF</span><span className="text-surface-600">{x.nombre}</span></div>
-                <span className="text-red-600 font-medium">{fm(x.valor_final)}</span>
+                <div className="flex items-center gap-3"><span className="font-mono text-surface-400 w-12">AF</span><span className="text-surface-600">{x.nombre} <span className="text-surface-400">(informativo, no se resta)</span></span></div>
+                <span className="text-surface-500 font-medium">{fm(x.valor_final)}</span>
               </div>
             ))}
             <div className="h-1 bg-surface-50"/>
             {/* UD */}
             <div className={`flex items-center justify-between px-4 py-3 font-bold ${d.ganancia_distribuible >= 0 ? 'bg-yellow-50 border-y-2 border-yellow-300' : 'bg-red-50 border-y-2 border-red-300'}`}>
-              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UD</span><span>GANANCIA DISTRIBUIBLE (4-5-R-AF)</span></div>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UD</span><span>GANANCIA DISTRIBUIBLE (4-5-R)</span></div>
               <span className={`font-display text-lg ${d.ganancia_distribuible >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{fm(d.ganancia_distribuible)}</span>
             </div>
             {/* GNC — editable inline */}
@@ -1756,14 +1772,14 @@ function FinancialSummaryTab({ projectId, perms }) {
             {(rp.reteica > 0 || rp.gmf > 0 || rp.reteiva > 0) && (
               <details className="border-b border-surface-50">
                 <summary className="px-4 py-1 pl-8 text-[10px] text-surface-300 cursor-pointer hover:text-surface-500">
-                  Otras retenciones informativas (no reducen UD): RETEICA {fm(rp.reteica)} · GMF {fm(rp.gmf)}{rp.reteiva > 0 ? ` · RETEIVA ${fm(rp.reteiva)}` : ''}
+                  Otras retenciones informativas (no reducen UD): RETEICA {fm(rp.reteica)}{rp.reteiva > 0 ? ` · RETEIVA ${fm(rp.reteiva)}` : ''}
                 </summary>
               </details>
             )}
             <div className="h-1 bg-surface-50"/>
             {/* UR */}
             <div className={`flex items-center justify-between px-4 py-3 font-bold ${d.ganancia_real >= 0 ? 'bg-green-100 border-y-2 border-green-400' : 'bg-red-100 border-y-2 border-red-400'}`}>
-              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UR</span><span>GANANCIA REAL (4-5-R-AF-GNC)</span></div>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UR</span><span>GANANCIA REAL (4-5-GNC)</span></div>
               <span className={`font-display text-lg ${d.ganancia_real >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{fm(d.ganancia_real)}</span>
             </div>
           </div>
@@ -1793,7 +1809,7 @@ function FinancialSummaryTab({ projectId, perms }) {
           <div className="bg-white rounded-xl border border-surface-100 overflow-hidden text-sm">
             {/* 4 — INGRESOS REALES (facturado activo) */}
             <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 font-bold">
-              <div className="flex items-center gap-3"><span className="text-xs font-mono text-emerald-600 w-12">4</span><span className="text-emerald-800">INGRESOS REALES (facturado)</span></div>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono text-emerald-600 w-12">4</span><span className="text-emerald-800">INGRESOS REALES (facturado, sin IVA)</span></div>
               <span className="text-emerald-800 font-display">{fm(ej.ingresos_facturados || 0)}</span>
             </div>
             {(ej.ingresos_facturados || 0) > 0 ? (
@@ -1824,6 +1840,7 @@ function FinancialSummaryTab({ projectId, perms }) {
             {ej.egresos_by_fuente?.contractors > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-12 text-xs border-b border-surface-50"><span className="text-surface-600">Honorarios ejecutados</span><span className="text-surface-700 font-medium">{fm(ej.egresos_by_fuente.contractors)}</span></div>}
             {ej.egresos_by_fuente?.expenses > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-12 text-xs border-b border-surface-50"><span className="text-surface-600">Gastos operativos ejecutados</span><span className="text-surface-700 font-medium">{fm(ej.egresos_by_fuente.expenses)}</span></div>}
             {ej.egresos_by_fuente?.extra > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-12 text-xs border-b border-surface-50"><span className="text-surface-600">Gastos adicionales (extra)</span><span className="text-surface-700 font-medium">{fm(ej.egresos_by_fuente.extra)}</span></div>}
+            {ej.egresos_by_fuente?.financieros > 0 && <div className="flex items-center justify-between px-4 py-1.5 pl-12 text-xs border-b border-surface-50"><span className="text-surface-600">Financieros (GMF de los pagos)</span><span className="text-surface-700 font-medium">{fm(ej.egresos_by_fuente.financieros)}</span></div>}
             <div className="h-2 bg-surface-50"/>
             {/* UC real */}
             <div className={`flex items-center justify-between px-4 py-3 font-bold ${(ej.uc_real||0) >= 0 ? 'bg-yellow-50 border-y-2 border-yellow-300' : 'bg-red-50 border-y-2 border-red-300'}`}>
@@ -1840,14 +1857,14 @@ function FinancialSummaryTab({ projectId, perms }) {
             {/* AF — mismo valor del presupuesto */}
             {d.activos_fijos > 0 && (
               <div className="flex items-center justify-between px-4 py-1.5 border-b border-surface-50 text-xs">
-                <div className="flex items-center gap-3"><span className="font-mono text-surface-400 w-12">AF</span><span className="text-surface-600">Activos Fijos (presupuestado)</span></div>
-                <span className="text-red-600 font-medium">{fm(d.activos_fijos)}</span>
+                <div className="flex items-center gap-3"><span className="font-mono text-surface-400 w-12">AF</span><span className="text-surface-600">Activos Fijos (presupuestado, informativo)</span></div>
+                <span className="text-surface-500 font-medium">{fm(d.activos_fijos)}</span>
               </div>
             )}
             <div className="h-1 bg-surface-50"/>
             {/* UD real */}
             <div className={`flex items-center justify-between px-4 py-3 font-bold ${(ej.ud_real||0) >= 0 ? 'bg-yellow-50 border-y-2 border-yellow-300' : 'bg-red-50 border-y-2 border-red-300'}`}>
-              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UD</span><span>GANANCIA DISTRIBUIBLE (4-5-R-AF)</span></div>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UD</span><span>GANANCIA DISTRIBUIBLE (4-5-R)</span></div>
               <span className={`font-display text-lg ${(ej.ud_real||0) >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{fm(ej.ud_real||0)}</span>
             </div>
             {/* GNC — mismo del presupuesto */}
@@ -1861,14 +1878,14 @@ function FinancialSummaryTab({ projectId, perms }) {
             {(rr.reteica > 0 || rr.gmf > 0 || rr.reteiva > 0) && (
               <details className="border-b border-surface-50">
                 <summary className="px-4 py-1 pl-8 text-[10px] text-surface-300 cursor-pointer hover:text-surface-500">
-                  Otras retenciones informativas: RETEICA {fm(rr.reteica)} · GMF {fm(rr.gmf)}{rr.reteiva > 0 ? ` · RETEIVA ${fm(rr.reteiva)}` : ''}
+                  Otras retenciones informativas: RETEICA {fm(rr.reteica)}{rr.reteiva > 0 ? ` · RETEIVA ${fm(rr.reteiva)}` : ''}
                 </summary>
               </details>
             )}
             <div className="h-1 bg-surface-50"/>
             {/* UR real */}
             <div className={`flex items-center justify-between px-4 py-3 font-bold ${(ej.ur_real||0) >= 0 ? 'bg-green-100 border-y-2 border-green-400' : 'bg-red-100 border-y-2 border-red-400'}`}>
-              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UR</span><span>GANANCIA REAL (4-5-R-AF-GNC)</span></div>
+              <div className="flex items-center gap-3"><span className="text-xs font-mono w-12">UR</span><span>GANANCIA REAL (4-5-GNC)</span></div>
               <span className={`font-display text-xl ${(ej.ur_real||0) >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{fm(ej.ur_real||0)}</span>
             </div>
           </div>
@@ -1908,8 +1925,8 @@ function FinancialSummaryTab({ projectId, perms }) {
             </div>
             {/* Ingresos */}
             {[
-              { label:'INGRESOS', pres: d.total_con_iva, real: ej.tiene_pagos ? ej.ingresos_facturados : d.total_con_iva, bold:true, green:true },
-              { label:'  Cobrado', pres: d.total_con_iva, real: ej.ingresos_cobrados||0, indent:true },
+              { label:'INGRESOS (sin IVA)', pres: d.ingresos_sin_iva, real: ej.tiene_pagos ? ej.ingresos_facturados : d.ingresos_sin_iva, bold:true, green:true },
+              { label:'  Cobrado', pres: d.ingresos_sin_iva, real: ej.ingresos_cobrados||0, indent:true },
             ].map((row, i) => {
               const desv = (row.real||0) - (row.pres||0);
               return (
@@ -1943,8 +1960,8 @@ function FinancialSummaryTab({ projectId, perms }) {
             {/* Resultado — basado en UD (Ganancia Distribuible) */}
             {[
               { label:'GANANCIA CONTABLE PRESUP. (UC)', val: d.ganancia_contable, sub:'4 − 5' },
-              { label:'GANANCIA DISTRIBUIBLE PRESUP. (UD)', val: d.ganancia_distribuible, sub:'UC − RETEFUENTE − AF', bold2:true },
-              { label:'RESULTADO REAL EJECUCIÓN (UD)', val: ej.ud_real||0, highlight:true, sub:'4real − 5real − RF − AF' },
+              { label:'GANANCIA DISTRIBUIBLE PRESUP. (UD)', val: d.ganancia_distribuible, sub:'UC − RETEFUENTE', bold2:true },
+              { label:'RESULTADO REAL EJECUCIÓN (UD)', val: ej.ud_real||0, highlight:true, sub:'4real − 5real − RF' },
               { label:'DIFERENCIA (Real − Presup.)', val: (ej.ud_real||0) - (d.ganancia_distribuible||0), diff:true },
             ].map((row, i) => (
               <div key={i} className={`grid grid-cols-4 gap-0 border-b text-sm font-bold ${row.highlight ? ((row.val||0)>=0?'bg-emerald-100':'bg-red-100') : row.diff ? 'bg-blue-50' : row.bold2 ? 'bg-amber-50' : 'bg-surface-50'}`}>

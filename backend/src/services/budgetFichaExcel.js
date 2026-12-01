@@ -27,7 +27,7 @@ async function buildFichaWorkbook(pid) {
   const ficha = await buildFicha(pid);
   const cols = ficha.columns;
   const allZero = key => cols.every(c => Math.abs(num(c.values[key])) < 1);
-  const rows = ficha.rows.filter(r => !(r.key === 'puc' && allZero('puc')) && !(r.onlyExec && allZero(r.key)));
+  const rows = ficha.rows.filter(r => !((r.hideIfZero || r.onlyExec) && allZero(r.key)));
   const mainRows = rows.filter(r => !r.pct);
   const pctRows = rows.filter(r => r.pct);
   const execIdx = cols.findIndex(c => c.kind === 'exec');
@@ -92,11 +92,11 @@ async function buildFichaWorkbook(pid) {
   const catKeys = mainRows.filter(x => x.group === 'gastos' && !x.bold).map(x => x.key);
   const formulaFor = (row, L) => {
     switch (row.key) {
-      case 'ingresos': return `${L}${rowNum.ingresos_op}+${L}${rowNum.iva}`;
+      case 'ingresos': return `${L}${rowNum.ingresos_op}`;
       case 'gastos': return `SUM(${L}${rowNum[catKeys[0]]}:${L}${rowNum[catKeys[catKeys.length - 1]]})`;
       case 'uc': return `${L}${rowNum.ingresos}-${L}${rowNum.gastos}`;
-      case 'ud': return `${L}${rowNum.uc}-${L}${rowNum.retenciones}-${L}${rowNum.activos_fijos}`;
-      case 'ur': return `${L}${rowNum.ud}-${L}${rowNum.gnc}`;
+      case 'ud': return `${L}${rowNum.uc}-${L}${rowNum.retenciones}`;
+      case 'ur': return `${L}${rowNum.uc}-${L}${rowNum.gnc}`;
       case 'uc_pct': return `IF(${L}${rowNum.ingresos}=0,0,${L}${rowNum.uc}/${L}${rowNum.ingresos})`;
       case 'ud_pct': return `IF(${L}${rowNum.ingresos}=0,0,${L}${rowNum.ud}/${L}${rowNum.ingresos})`;
       case 'ur_pct': return `IF(${L}${rowNum.ingresos}=0,0,${L}${rowNum.ur}/${L}${rowNum.ingresos})`;
@@ -155,7 +155,7 @@ async function buildFichaWorkbook(pid) {
   const legend = [
     'Leyenda: borde azul = la celda cambió respecto a la columna anterior · verde lima = resultados (UC, UD, UR) · columna verde = ejecutado a la fecha.',
     'Ejecutado: ingresos facturados (pagos no borrador ni rechazados) y egresos registrados en seguimiento presupuestal; % de ejecución sobre el presupuesto vigente.',
-    'R = retefuente presupuestada (flujo de ingresos) o deducción "Retenciones"; AF y GNC desde Deducciones. UC = 4 − 5; UD = UC − R − AF; UR = UD − GNC.',
+    'R = retefuente presupuestada (flujo de ingresos) o deducción "Retenciones"; AF (informativo) y GNC desde Deducciones. Ingresos sin IVA. UC = 4 − 5; UD = UC − R; UR = UC − GNC. Financieros = GMF del flujo de ingresos.',
   ];
   for (const t of legend) {
     ws.mergeCells(`A${lr}:${lastLetter}${lr}`);

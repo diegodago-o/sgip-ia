@@ -38,7 +38,7 @@ const ACTIONS = { agregar:'Agregar', modificar:'Modificar', retirar:'Retirar' };
 const ACTION_STYLE = { agregar:'bg-emerald-100 text-emerald-700', modificar:'bg-blue-100 text-blue-700', retirar:'bg-red-100 text-red-700' };
 
 const ARL_OPTS = [['I','I - 0.522%'],['II','II - 1.044%'],['III','III - 2.436%'],['IV','IV - 4.350%'],['V','V - 6.960%'],['NA','N/A - sin ARL (valor neto)']];
-const EXP_CAT_OPTS = [['arriendo_equipos','Arriendo y Equipos'],['gastos_legales','Gastos Legales y Seguros'],['servicios_publicos','Servicios Públicos'],['gastos_viaje','Gastos de Viaje'],['activos_fijos','Activos Fijos'],['otros','Otros Gastos']];
+const EXP_CAT_OPTS = [['arriendo_equipos','Arriendo y Equipos'],['gastos_legales','Seguros (5130)'],['servicios_publicos','Servicios Públicos'],['legales','Gastos Legales (5140)'],['mantenimiento','Mantenimiento y Reparaciones (5145)'],['adecuacion','Adecuación e Instalación (5150)'],['gastos_viaje','Gastos de Viaje'],['activos_fijos','Activos Fijos'],['otros','Otros Gastos']];
 const TC_OPTS = [['mensual','Mensual'],['por_horas','Por horas'],['por_productos','Por productos']];
 const TP_OPTS = [['mensual','Mensual'],['hito','Hito'],['unico','Único']];
 

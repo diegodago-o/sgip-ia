@@ -503,17 +503,21 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     try { const [r] = await pool.execute('SELECT * FROM budget_deductions WHERE project_id=? ORDER BY sort_order', [pid]); deductions = r; } catch {}
 
     // Totals from schedule (source of truth)
-    const totalIncome       = incomeScheduleRows.reduce((s,r)=>s+parseFloat(r.valor_con_iva||0),0);
+    // Reglas de la ficha comité / formato FO02: ingresos del proyecto = sin IVA; egresos = cuenta 5 completa
+    const fv = require('../services/budgetFicha').valuesFromSnapshot(await require('../services/budgetVersions').snapshot(parseInt(pid)));
+    const totalIncomeConIva = incomeScheduleRows.reduce((s,r)=>s+parseFloat(r.valor_con_iva||0),0);
     const totalIncomeSinIva = incomeScheduleRows.reduce((s,r)=>s+parseFloat(r.valor_sin_iva||0),0);
     const totalIvaIncome    = incomeScheduleRows.reduce((s,r)=>s+parseFloat(r.valor_iva||0),0);
-    const totalEgr = totalPayroll + totalContractors + totalExpenses;
+    const totalIncome = totalIncomeSinIva;
+    const totalEgr = fv.gastos;
     const margenAmt = totalIncome - totalEgr;
     const margenPct = totalIncome > 0 ? margenAmt / totalIncome : 0;
 
     const TC_LABEL = { mensual:'Mensual', por_horas:'Por Horas', por_productos:'Por Productos' };
     const EXP_CAT_LABEL = {
-      arriendo_equipos:'Arriendo y Equipos', gastos_legales:'Gastos Legales y Seguros',
-      servicios_publicos:'Servicios Públicos', gastos_viaje:'Gastos de Viaje',
+      arriendo_equipos:'Arriendo y Equipos', gastos_legales:'Seguros',
+      servicios_publicos:'Servicios Públicos', legales:'Gastos Legales', mantenimiento:'Mantenimiento y Reparaciones',
+      adecuacion:'Adecuación e Instalación', gastos_viaje:'Gastos de Viaje',
       activos_fijos:'Activos Fijos', otros:'Otros Gastos',
     };
 
@@ -526,9 +530,10 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     const retTotal = deductions.filter(d=>d.tipo==='retencion').reduce((s,d)=>s+parseFloat(d.valor||0),0);
     const afTotal  = deductions.filter(d=>d.tipo==='activo_fijo').reduce((s,d)=>s+parseFloat(d.valor||0),0);
     const gncTotal = deductions.filter(d=>d.tipo==='gnc').reduce((s,d)=>s+parseFloat(d.valor||0),0);
-    const gananciaContable     = totalIncome - totalEgr;
-    const gananciaDistribuible = gananciaContable - retTotal - afTotal;
-    const gananciaReal         = gananciaDistribuible - gncTotal;
+    // Cascada FO02: GC = 4 − 5; GD = GC − Retenciones; GR = GC − GNC (activos fijos informativos)
+    const gananciaContable     = fv.uc;
+    const gananciaDistribuible = fv.ud;
+    const gananciaReal         = fv.ur;
 
     // ════════════════════════════════════════════════════════════
     // SHEET 1 — RESUMEN
@@ -555,7 +560,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     const kpis = [
       ['Valor del Contrato', parseFloat(p.contract_value||0), C.navy, null],
       ['Plazo de Ejecución', `${projectMonths} meses`, C.blue, null],
-      ['Total Ingresos (c/IVA)', totalIncome, C.green, null],
+      ['Total Ingresos (sin IVA)', totalIncome, C.green, null],
       ['Total Egresos', totalEgr, C.orange, null],
       ['Margen', margenAmt, margenAmt>=0?C.greenM:C.red, null],
       ['Margen %', margenPct, margenAmt>=0?C.greenM:C.red, pct0],
@@ -643,7 +648,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
       const er = ws2.addRow(['—','','','Sin pagos registrados','','','','','','']);
       er.getCell(1).alignment=cen; er.eachCell(c=>{ c.fill=hdr(C.gray5); c.font=colFont(C.gray3); });
     }
-    const incTot = ws2.addRow(['','','','TOTAL',totalIncomeSinIva,totalIvaIncome,totalIncome,'','','']);
+    const incTot = ws2.addRow(['','','','TOTAL',totalIncomeSinIva,totalIvaIncome,totalIncomeConIva,'','','']);
     incTot.eachCell({includeEmpty:true},c=>{ c.fill=hdr(C.green); c.font={bold:true,color:{argb:C.white},size:9,name:'Calibri'}; c.border=thin(C.white); });
     incTot.getCell(4).alignment=lft;
     incTot.getCell(5).numFmt=cur; incTot.getCell(5).alignment=rgt;
@@ -874,9 +879,8 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     }
 
     // Ingresos section
-    erRow('4','INGRESOS',totalIncome,true,C.navyL,C.navy);
-    erRow('4.1',`  Sin IVA (Valor del contrato)`,totalIncomeSinIva,false,C.gray5,C.gray2);
-    erRow('4.2',`  IVA (19%)`,totalIvaIncome,false,C.gray5,C.gray2);
+    erRow('4','INGRESOS (sin IVA)',totalIncome,true,C.navyL,C.navy);
+    erRow('41',`  Operacionales`,totalIncomeSinIva,false,C.gray5,C.gray2);
     wsER.addRow([]).height=6;
 
     // Gastos section
@@ -884,6 +888,8 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     erRow('5.1','  Nómina',totalPayroll,false,C.blueL,C.blue);
     erRow('5.2','  Honorarios / Contratistas',totalContractors,false,C.orangeL,C.orange);
     erRow('5.3','  Gastos Operativos',totalExpenses,false,C.redL,C.red);
+    if (fv.estampillas > 0) erRow('5195','  Estampillas',fv.estampillas,false,C.redL,C.red);
+    if (fv.financieros > 0) erRow('5305','  Financieros (GMF)',fv.financieros,false,C.redL,C.red);
     // PUC sub-accounts (5xxx only, not subtotals)
     const pucGastos5 = pucAccounts.filter(a=>a.cuenta.startsWith('5')&&!a.es_subtotal);
     if (pucGastos5.length>0) {
@@ -899,15 +905,13 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
 
     // Deductions
     erRow('','DEDUCCIONES',0,true,C.navyL,C.navy);
-    for (const d of deductions.filter(d=>d.tipo==='retencion')) {
-      erRow('R',`  ${d.nombre}`,parseFloat(d.valor||0),false,C.gray5,C.gray2);
-    }
+    erRow('R','  Retenciones (retefuente)',fv.retenciones,false,C.gray5,C.gray2);
     for (const d of deductions.filter(d=>d.tipo==='activo_fijo')) {
-      erRow('AF',`  ${d.nombre}`,parseFloat(d.valor||0),false,C.gray5,C.gray2);
+      erRow('AF',`  ${d.nombre} (informativo)`,parseFloat(d.valor||0),false,C.gray5,C.gray2);
     }
     wsER.addRow([]).height=6;
 
-    erRow('GD','GANANCIA DISTRIBUIBLE  (GC − Retenciones − Activos Fijos)',gananciaDistribuible,true,gananciaDistribuible>=0?C.greenL:C.redL,gananciaDistribuible>=0?C.green:C.red,true);
+    erRow('GD','GANANCIA DISTRIBUIBLE  (GC − Retenciones)',gananciaDistribuible,true,gananciaDistribuible>=0?C.greenL:C.redL,gananciaDistribuible>=0?C.green:C.red,true);
     wsER.addRow([]).height=6;
 
     for (const d of deductions.filter(d=>d.tipo==='gnc')) {
@@ -915,7 +919,7 @@ router.get('/:projectId/budget/export-excel', async (req, res) => {
     }
     wsER.addRow([]).height=6;
 
-    const grRow = erRow('GR','GANANCIA REAL  (GD − GNC)',gananciaReal,true,gananciaReal>=0?C.green:C.red,C.white,true);
+    const grRow = erRow('GR','GANANCIA REAL  (GC − GNC)',gananciaReal,true,gananciaReal>=0?C.green:C.red,C.white,true);
     grRow.height=22;
 
     // Summary margins at bottom

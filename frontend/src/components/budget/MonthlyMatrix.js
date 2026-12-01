@@ -160,7 +160,7 @@ export default function MonthlyMatrix({ projectId, modes = ['planned', 'executed
         <span><span className="inline-block w-3 h-3 align-middle rounded-sm bg-amber-100 mr-1" /> Mes actual</span>
         {mode !== 'planned' && <span><span className="inline-block w-3 h-3 align-middle rounded-sm bg-surface-100 border border-surface-200 mr-1" /> Mes futuro</span>}
         <span>Mes 1 = {months[0]?.label || 'inicio del proyecto'}{!data.start_date ? ' (el proyecto no tiene fecha de inicio: se muestran números de mes)' : ''}</span>
-        <span>R = retefuente del flujo; AF y GNC prorrateados por ingreso del mes; cuentas PUC directas prorrateadas por igual</span>
+        <span>Ingresos sin IVA · UD = UC − R · UR = UC − GNC · R = retefuente del flujo · AF (informativo) y GNC prorrateados por ingreso del mes · Financieros = GMF del flujo · PUC directas prorrateadas por igual</span>
       </div>
     </div>
   );

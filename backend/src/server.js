@@ -437,6 +437,21 @@ async function runMigrations() {
     "ALTER TABLE change_orders MODIFY COLUMN change_type ENUM('adicion_presupuestal','adicion_plazo','modificacion_alcance','otro_si','suspension','reinicio','ajuste_presupuestal') NOT NULL");
   await run('change_orders.related_change_id', 'ALTER TABLE change_orders ADD COLUMN related_change_id INT NULL AFTER budget_version_id');
 
+  // ── Estado de resultados alineado al formato FO02: estampillas en el flujo, cuentas 5140/5145/5150 y totales sin IVA ──
+  await run('budget_income_schedule.estampillas_pct', 'ALTER TABLE budget_income_schedule ADD COLUMN estampillas_pct DECIMAL(6,3) NOT NULL DEFAULT 0');
+  await run('budget_expenses.category legales/mantenimiento/adecuacion',
+    "ALTER TABLE budget_expenses MODIFY COLUMN category ENUM('arriendo_equipos','gastos_legales','servicios_publicos','gastos_viaje','activos_fijos','otros','legales','mantenimiento','adecuacion') NOT NULL");
+  // Totales guardados de las versiones (ingresos con IVA) → reglas vigentes (sin IVA, cuenta 5 completa). Una sola vez.
+  try {
+    await pool.execute('CREATE TABLE IF NOT EXISTS data_migrations (name VARCHAR(100) NOT NULL PRIMARY KEY, details JSON NULL, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
+    const [[done]] = await pool.execute("SELECT name FROM data_migrations WHERE name = 'budget_versions_totales_sin_iva_v1'");
+    if (!done) {
+      const n = await require('./services/budgetVersions').recomputeStoredTotals();
+      await pool.execute("INSERT INTO data_migrations (name, details) VALUES ('budget_versions_totales_sin_iva_v1', ?)", [JSON.stringify({ versions: n })]);
+      console.log(`[migrate] ✓ totales de ${n} versión(es) de presupuesto recalculados sin IVA`);
+    }
+  } catch (e) { console.warn('[migrate] ⚠ totales de versiones:', e.message); }
+
   // ── Parámetros anuales de nómina (SMMLV y auxilio de transporte) para la exoneración de aportes ──
   await run('payroll_params', `CREATE TABLE IF NOT EXISTS payroll_params (
     year INT NOT NULL PRIMARY KEY, smmlv DECIMAL(15,2) NOT NULL, aux_transporte DECIMAL(15,2) NOT NULL DEFAULT 0,

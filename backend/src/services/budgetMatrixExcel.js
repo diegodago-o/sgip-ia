@@ -78,11 +78,11 @@ function addMatrixSheet(wb, matrix, mode, project, opts = {}) {
   const formulaFor = (row, col) => {
     const ref = k => `${col}${rowNum[k]}`;
     switch (row.key) {
-      case 'ingresos': return `${ref('ingresos_op')}+${ref('iva')}`;
+      case 'ingresos': return `${ref('ingresos_op')}`;
       case 'gastos': return catKeys.length ? catKeys.map(ref).join('+') : null;
       case 'uc': return `${ref('ingresos')}-${ref('gastos')}`;
-      case 'ud': return `${ref('uc')}-${ref('retenciones')}-${ref('activos_fijos')}`;
-      case 'ur': return `${ref('ud')}-${ref('gnc')}`;
+      case 'ud': return `${ref('uc')}-${ref('retenciones')}`;
+      case 'ur': return `${ref('uc')}-${ref('gnc')}`;
       case 'uc_pct': return `IF(${ref('ingresos')}=0,0,${ref('uc')}/${ref('ingresos')})`;
       case 'ud_pct': return `IF(${ref('ingresos')}=0,0,${ref('ud')}/${ref('ingresos')})`;
       case 'ur_pct': return `IF(${ref('ingresos')}=0,0,${ref('ur')}/${ref('ingresos')})`;
@@ -136,7 +136,7 @@ function addMatrixSheet(wb, matrix, mode, project, opts = {}) {
   let lr = rn + 1;
   const legend = [
     'Filas de ítem (cursiva) agrupadas bajo su categoría: use el botón de esquema (+/−) de Excel para contraerlas. Totales, subtotales, UC/UD/UR y % son fórmulas.',
-    'R = retefuente del flujo de ingresos (o deducción "Retenciones" prorrateada por ingreso del mes); AF y GNC = deducciones prorrateadas por ingreso del mes; cuentas PUC directas prorrateadas por igual entre los meses.',
+    'Ingresos sin IVA. UC = 4 − 5; UD = UC − R; UR = UC − GNC (AF es informativo). R = retefuente del flujo de ingresos (o deducción "Retenciones" prorrateada por ingreso del mes); AF y GNC = deducciones prorrateadas por ingreso del mes; Financieros = GMF del flujo; cuentas PUC directas prorrateadas por igual entre los meses.',
   ];
   if (mode !== 'planned') legend.push('Meses futuros sombreados en gris; mes actual en amarillo. Ejecutado: pagos no borrador/rechazados (mes del flujo vinculado o de la factura) y seguimiento presupuestal por ítem.');
   for (const text of legend) { ws.mergeCells(`A${lr}:${L}${lr}`); const c = ws.getCell(`A${lr}`); c.value = text; c.font = { name: FONT, size: 8, italic: true, color: { argb: C.gray } }; c.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(lr).height = 14; lr++; }

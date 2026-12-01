@@ -11,32 +11,46 @@ const sum = (arr, fn) => (arr || []).reduce((t, r) => t + num(fn(r)), 0);
 // Filas de la ficha. group: 'ingresos' | 'gastos' | 'resultado' | 'pct'. Las de gastos por categoría
 // se mapean desde budget_expenses.category; el código imita el PUC para que sea familiar al comité.
 const ROWS = [
-  { key: 'ingresos',        code: '4',    label: 'INGRESOS',                       group: 'ingresos', bold: true },
-  { key: 'ingresos_op',     code: '41',   label: 'Operacionales (sin IVA)',        group: 'ingresos' },
-  { key: 'iva',             code: '',     label: 'IVA',                            group: 'ingresos' },
+  { key: 'ingresos',        code: '4',    label: 'INGRESOS (sin IVA)',             group: 'ingresos', bold: true },
+  { key: 'ingresos_op',     code: '41',   label: 'Operacionales',                  group: 'ingresos' },
   { key: 'gastos',          code: '5',    label: 'GASTOS',                         group: 'gastos', bold: true },
   { key: 'payroll',         code: '5105', label: 'Gastos de personal (nómina)',    group: 'gastos' },
   { key: 'contractors',     code: '5110', label: 'Honorarios',                     group: 'gastos' },
   { key: 'arriendo_equipos',code: '5120', label: 'Arrendamientos y equipos',       group: 'gastos' },
-  { key: 'gastos_legales',  code: '5130', label: 'Gastos legales y seguros',       group: 'gastos' },
+  { key: 'gastos_legales',  code: '5130', label: 'Seguros',                        group: 'gastos' },
   { key: 'servicios_publicos', code: '5135', label: 'Servicios públicos',          group: 'gastos' },
+  { key: 'legales',         code: '5140', label: 'Gastos legales',                 group: 'gastos', hideIfZero: true },
+  { key: 'mantenimiento',   code: '5145', label: 'Mantenimiento y reparaciones',   group: 'gastos', hideIfZero: true },
+  { key: 'adecuacion',      code: '5150', label: 'Adecuación e instalación',       group: 'gastos', hideIfZero: true },
   { key: 'gastos_viaje',    code: '5155', label: 'Gastos de viaje',                group: 'gastos' },
-  { key: 'activos_fijos_g', code: '5160', label: 'Activos fijos (gasto)',          group: 'gastos' },
+  { key: 'activos_fijos_g', code: '5160', label: 'Activos fijos (gasto)',          group: 'gastos', hideIfZero: true },
   { key: 'otros',           code: '5195', label: 'Diversos',                       group: 'gastos' },
-  { key: 'puc',             code: '5xxx', label: 'Cuentas PUC directas',           group: 'gastos' },
-  { key: 'extra',           code: '',     label: 'No presupuestados (ejecución)',  group: 'gastos', onlyExec: true },
+  { key: 'estampillas',     code: '5195', label: 'Estampillas',                    group: 'gastos', hideIfZero: true },
+  { key: 'financieros',     code: '5305', label: 'Financieros (GMF)',              group: 'gastos' },
+  { key: 'puc',             code: '5xxx', label: 'Cuentas PUC directas',           group: 'gastos', hideIfZero: true },
+  { key: 'extra',           code: '',     label: 'No presupuestados (ejecución)',  group: 'gastos', onlyExec: true, hideIfZero: true },
   { key: 'uc',              code: 'UC',   label: 'UTILIDAD CONTABLE (4-5)',        group: 'resultado', bold: true, highlight: true },
   { key: 'retenciones',     code: 'R',    label: 'Retenciones (retefuente)',       group: 'resultado' },
-  { key: 'activos_fijos',   code: 'AF',   label: 'Activos fijos',                  group: 'resultado' },
-  { key: 'ud',              code: 'UD',   label: 'UTILIDAD DISTRIBUIBLE (4-5-R-AF)', group: 'resultado', bold: true, highlight: true },
+  { key: 'activos_fijos',   code: 'AF',   label: 'Activos fijos (informativo)',    group: 'resultado' },
+  { key: 'ud',              code: 'UD',   label: 'UTILIDAD DISTRIBUIBLE (4-5-R)',  group: 'resultado', bold: true, highlight: true },
   { key: 'gnc',             code: 'GNC',  label: 'Gastos no contabilizados',       group: 'resultado' },
-  { key: 'ur',              code: 'UR',   label: 'UTILIDAD REAL (UD-GNC)',         group: 'resultado', bold: true, highlight: true },
+  { key: 'ur',              code: 'UR',   label: 'UTILIDAD REAL (4-5-GNC)',        group: 'resultado', bold: true, highlight: true },
   { key: 'uc_pct',          code: '',     label: 'UTILIDAD CONTABLE (4-5)',        group: 'pct', pct: true },
-  { key: 'ud_pct',          code: '',     label: 'UTILIDAD DISTRIBUIBLE (4-5-R-AF)', group: 'pct', pct: true },
-  { key: 'ur_pct',          code: '',     label: 'UTILIDAD REAL (UD-GNC)',         group: 'pct', pct: true },
+  { key: 'ud_pct',          code: '',     label: 'UTILIDAD DISTRIBUIBLE (4-5-R)',  group: 'pct', pct: true },
+  { key: 'ur_pct',          code: '',     label: 'UTILIDAD REAL (4-5-GNC)',        group: 'pct', pct: true },
 ];
-const EXPENSE_CATS = ['arriendo_equipos', 'gastos_legales', 'servicios_publicos', 'gastos_viaje', 'activos_fijos', 'otros'];
+// Categorías de budget_expenses y su fila en la ficha
+const EXPENSE_CATS = ['arriendo_equipos', 'gastos_legales', 'servicios_publicos', 'legales', 'mantenimiento', 'adecuacion', 'gastos_viaje', 'activos_fijos', 'otros'];
 const catKey = c => (c === 'activos_fijos' ? 'activos_fijos_g' : (EXPENSE_CATS.includes(c) ? c : 'otros'));
+const CAT_ROW_KEYS = EXPENSE_CATS.map(catKey);
+// Filas que suman en GASTOS (cuenta 5)
+const GASTO_KEYS = ['payroll', 'contractors', ...CAT_ROW_KEYS, 'estampillas', 'financieros', 'puc', 'extra'];
+
+// Gastos financieros (5305): GMF presupuestado = ingresos sin IVA x % GMF de cada pago del flujo (igual que el formato FO02).
+// Si el proyecto ya registra la cuenta 5305 en Cuentas PUC, no se calcula para no duplicar.
+const hasPuc5305 = s => (s.puc_accounts || []).some(a => String(a.cuenta || '').startsWith('5305') && !a.es_subtotal && num(a.valor) > 0);
+const gmfOf = r => num(r.valor_sin_iva) * num(r.gmf_pct) / 100;
+const estampillasOf = r => num(r.valor_sin_iva) * num(r.estampillas_pct) / 100;
 
 // Deducciones (R / AF / GNC) con la misma regla que financial-summary: valor manual si hay, si no el sugerido por porcentaje.
 function deductionsOf(deductions, ingresos, uc) {
@@ -51,12 +65,12 @@ function deductionsOf(deductions, ingresos, uc) {
   return out;
 }
 
-// Cascada UC/UD/UR a partir de ingresos, gastos y deducciones.
+// Cascada del formato FO02: UC = 4 - 5; UD = UC - R; UR = UC - GNC. AF es informativo (no se resta).
 function cascade(v, retefuente, af, gnc) {
   v.uc = v.ingresos - v.gastos;
   v.retenciones = retefuente; v.activos_fijos = af; v.gnc = gnc;
-  v.ud = v.uc - v.retenciones - v.activos_fijos;
-  v.ur = v.ud - v.gnc;
+  v.ud = v.uc - v.retenciones;
+  v.ur = v.uc - v.gnc;
   const pct = x => (v.ingresos > 0 ? (x / v.ingresos) * 100 : 0);
   v.uc_pct = pct(v.uc); v.ud_pct = pct(v.ud); v.ur_pct = pct(v.ur);
   return v;
@@ -66,16 +80,19 @@ function cascade(v, retefuente, af, gnc) {
 function valuesFromSnapshot(s) {
   const v = {};
   const sched = s.income_schedule || [];
+  // Ingresos (cuenta 4) = valor sin IVA: el IVA no es ingreso del proyecto
   v.ingresos_op = sum(sched, r => r.valor_sin_iva);
   v.iva = sum(sched, r => r.valor_iva);
-  v.ingresos = sum(sched, r => r.valor_con_iva);
+  v.ingresos = v.ingresos_op;
   v.payroll = sum(s.payroll, r => r.costo_total);
   v.contractors = sum(s.contractors, r => r.costo_total);
-  for (const k of ['arriendo_equipos', 'gastos_legales', 'servicios_publicos', 'gastos_viaje', 'activos_fijos_g', 'otros']) v[k] = 0;
+  for (const k of CAT_ROW_KEYS) v[k] = 0;
   for (const e of s.expenses || []) v[catKey(e.category)] += num(e.valor_total);
   v.puc = sum((s.puc_accounts || []).filter(a => String(a.cuenta || '').startsWith('5') && !a.es_subtotal), a => a.valor);
+  v.estampillas = Math.round(sum(sched, estampillasOf));
+  v.financieros = hasPuc5305(s) ? 0 : Math.round(sum(sched, gmfOf));
   v.extra = 0;
-  v.gastos = v.payroll + v.contractors + v.puc + ['arriendo_equipos', 'gastos_legales', 'servicios_publicos', 'gastos_viaje', 'activos_fijos_g', 'otros'].reduce((t, k) => t + v[k], 0);
+  v.gastos = GASTO_KEYS.reduce((t, k) => t + num(v[k]), 0);
   // R: retefuente presupuestada por hito (si el flujo tiene %), si no la deducción tipo retención
   const rfSched = sum(sched, r => num(r.valor_sin_iva) * num(r.retefuente_pct) / 100);
   const ded = deductionsOf(s.deductions, v.ingresos, v.ingresos - v.gastos);
@@ -91,11 +108,13 @@ async function valuesExecuted(pid, liveSnap) {
     `SELECT COALESCE(SUM(CASE WHEN status NOT IN ('borrador','rechazado') THEN gross_value END),0) AS facturado,
             COALESCE(SUM(CASE WHEN status NOT IN ('borrador','rechazado') THEN base_value END),0) AS base,
             COALESCE(SUM(CASE WHEN status NOT IN ('borrador','rechazado') THEN retefuente_value END),0) AS retefuente,
-            COALESCE(SUM(CASE WHEN status = 'pagado' THEN gross_value END),0) AS cobrado,
+            COALESCE(SUM(CASE WHEN status = 'pagado' THEN base_value END),0) AS cobrado,
+            COALESCE(SUM(CASE WHEN status NOT IN ('borrador','rechazado') THEN IFNULL(gmf_value,0) END),0) AS gmf,
             MAX(CASE WHEN status NOT IN ('borrador','rechazado') THEN updated_at END) AS last_at
      FROM payments WHERE project_id = ?`, [pid]).catch(() => [[{}]]);
   const p = pays[0] || {};
-  v.ingresos = num(p.facturado); v.ingresos_op = num(p.base); v.iva = v.ingresos - v.ingresos_op; v.ingresos_cobrados = num(p.cobrado);
+  v.ingresos_op = num(p.base); v.ingresos = v.ingresos_op; v.iva = num(p.facturado) - v.ingresos_op; v.ingresos_cobrados = num(p.cobrado);
+  v.financieros = Math.round(num(p.gmf));
   const [bt] = await pool.execute(
     `SELECT bt.fuente, be.category, COALESCE(SUM(bt.valor_ejecutado),0) AS total, MAX(bt.updated_at) AS last_at, MAX(bt.mes) AS last_mes
      FROM budget_tracking bt
@@ -113,7 +132,7 @@ async function valuesExecuted(pid, liveSnap) {
     if (r.last_at && (!lastAt || new Date(r.last_at) > new Date(lastAt))) lastAt = r.last_at;
     lastMes = Math.max(lastMes, parseInt(r.last_mes) || 0);
   }
-  v.gastos = ['payroll', 'contractors', 'puc', 'extra', 'arriendo_equipos', 'gastos_legales', 'servicios_publicos', 'gastos_viaje', 'activos_fijos_g', 'otros'].reduce((t, k) => t + v[k], 0);
+  v.gastos = GASTO_KEYS.reduce((t, k) => t + num(v[k]), 0);
   const budget = valuesFromSnapshot(liveSnap);
   cascade(v, Math.round(num(p.retefuente)), budget.activos_fijos, budget.gnc);
   return { values: v, last_at: lastAt, last_mes: lastMes };
@@ -147,4 +166,4 @@ async function buildFicha(pid) {
   return { rows: ROWS, columns, state: state.state, baseline_version: state.baseline_version ? { id: state.baseline_version.id, version_number: state.baseline_version.version_number } : null, current_version: state.current_version ? { id: state.current_version.id, version_number: state.current_version.version_number } : null };
 }
 
-module.exports = { buildFicha, valuesFromSnapshot, ROWS };
+module.exports = { buildFicha, valuesFromSnapshot, deductionsOf, hasPuc5305, gmfOf, estampillasOf, catKey, ROWS, EXPENSE_CATS, GASTO_KEYS };

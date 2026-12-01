@@ -11,7 +11,7 @@ const FUENTE_LABEL = { income: 'Ingresos', income_schedule: 'Flujo de ingresos',
 // Campos editables por fuente en un control de cambios (el resto se recalcula).
 const EDITABLE = {
   income: ['label', 'value', 'notes'],
-  income_schedule: ['tipo_pago', 'mes', 'descripcion', 'valor_sin_iva', 'valor_iva', 'valor_con_iva', 'fecha_estimada', 'notas'],
+  income_schedule: ['tipo_pago', 'mes', 'descripcion', 'valor_sin_iva', 'valor_iva', 'valor_con_iva', 'fecha_estimada', 'notas', 'retefuente_pct', 'gmf_pct', 'estampillas_pct'],
   payroll: ['cargo', 'cantidad', 'salario_base', 'aux_transporte', 'mes_inicio', 'mes_fin', 'pct_prima', 'pct_vacaciones', 'pct_cesantias', 'pct_int_cesantias', 'pct_arl', 'pct_pension', 'pct_ccf', 'pct_icbf', 'pct_sena', 'pct_salud', 'notes'],
   contractors: ['cargo', 'cantidad', 'tipo_contrato', 'valor_mensual', 'valor_hora', 'horas_mes', 'valor_producto', 'cantidad_productos', 'arl_nivel', 'mes_inicio', 'mes_fin', 'notes'],
   expenses: ['category', 'label', 'cantidad', 'valor_unitario', 'mes_inicio', 'mes_fin', 'notes'],
@@ -22,7 +22,7 @@ const num = v => (v == null || v === '' ? 0 : parseFloat(v) || 0);
 function itemTotal(fuente, row) {
   if (!row) return 0;
   if (fuente === 'income') return num(row.value);
-  if (fuente === 'income_schedule') return num(row.valor_con_iva);
+  if (fuente === 'income_schedule') return num(row.valor_sin_iva); // ingreso del proyecto = sin IVA
   if (fuente === 'payroll' || fuente === 'contractors') return num(row.costo_total);
   return num(row.valor_total);
 }
@@ -43,12 +43,27 @@ async function snapshot(projectId, db = pool) {
   return data;
 }
 
+// Totales de una foto con las mismas reglas de la ficha comité / formato FO02: ingresos sin IVA y egresos = cuenta 5
+// completa (nómina, honorarios, gastos, estampillas, financieros/GMF y cuentas PUC directas). Margen = UC.
 function totalsOf(s) {
   const sum = (arr, f) => (arr || []).reduce((t, r) => t + itemTotal(f, r), 0);
-  const ingresos = sum(s.income_schedule, 'income_schedule');
+  const v = require('./budgetFicha').valuesFromSnapshot(s || {});
   const payroll = sum(s.payroll, 'payroll'), contractors = sum(s.contractors, 'contractors'), expenses = sum(s.expenses, 'expenses');
-  const egresos = payroll + contractors + expenses;
-  return { ingresos, payroll, contractors, expenses, egresos, margen: ingresos - egresos, margen_pct: ingresos > 0 ? ((ingresos - egresos) / ingresos) * 100 : 0 };
+  return { ingresos: v.ingresos, payroll, contractors, expenses, financieros: v.financieros, estampillas: v.estampillas, puc: v.puc, egresos: v.gastos, margen: v.uc, margen_pct: v.uc_pct };
+}
+
+// Recalcula los totales guardados de todas las versiones con las reglas vigentes (se usa una vez al cambiar las reglas).
+async function recomputeStoredTotals() {
+  const [rows] = await pool.execute('SELECT id, snapshot FROM budget_versions');
+  let n = 0;
+  for (const r of rows) {
+    let snap = r.snapshot; if (typeof snap === 'string') { try { snap = JSON.parse(snap); } catch { continue; } }
+    if (!snap) continue;
+    const t = totalsOf(snap);
+    await pool.execute('UPDATE budget_versions SET total_ingresos = ?, total_egresos = ?, margen = ? WHERE id = ?', [t.ingresos, t.egresos, t.margen, r.id]);
+    n++;
+  }
+  return n;
 }
 
 // Planeado mensual (egresos) a partir de una foto, igual que lo calcula el seguimiento sobre las tablas vivas.
@@ -80,7 +95,7 @@ function diffSnapshots(a, b) {
     }
     for (const [id, ra] of A) if (!B.has(id)) changes.push({ fuente: f, item_id: id, action: 'retirar', label: itemLabel(f, ra), before: itemTotal(f, ra), after: 0, delta: -itemTotal(f, ra), before_row: ra, after_row: null });
   }
-  const ta = a?.totals || totalsOf(a || {}), tb = b?.totals || totalsOf(b || {});
+  const ta = totalsOf(a || {}), tb = totalsOf(b || {}); // siempre con las reglas vigentes (las fotos antiguas guardaban ingresos con IVA)
   return { changes, totals_before: ta, totals_after: tb, delta: { ingresos: tb.ingresos - ta.ingresos, egresos: tb.egresos - ta.egresos, margen: tb.margen - ta.margen } };
 }
 
@@ -229,4 +244,4 @@ async function applyChangeItems(conn, projectId, items) {
   return applied;
 }
 
-module.exports = { FUENTES, FUENTE_LABEL, EDITABLE, snapshot, totalsOf, plannedByMonth, diffSnapshots, listVersions, getVersion, getBaseline, getCurrentVersion, budgetState, assertBudgetEditable, createVersion, previewChangeItems, applyChangeItems, itemTotal };
+module.exports = { recomputeStoredTotals, FUENTES, FUENTE_LABEL, EDITABLE, snapshot, totalsOf, plannedByMonth, diffSnapshots, listVersions, getVersion, getBaseline, getCurrentVersion, budgetState, assertBudgetEditable, createVersion, previewChangeItems, applyChangeItems, itemTotal };
